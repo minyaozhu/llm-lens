@@ -1,4 +1,4 @@
-import { memo, useCallback, useRef, type KeyboardEvent } from "react";
+import { memo, useCallback, useEffect, useRef, type KeyboardEvent } from "react";
 import { showToken, type Cell, type Run, type Track } from "../api";
 import { rankToT, scale, textOn } from "../color";
 
@@ -21,7 +21,11 @@ type Props = {
  */
 function LogitLensImpl({ run, selected, track, trackMode, onSelect, onHover }: Props) {
   const gridRef = useRef<HTMLDivElement>(null);
+  const scrollRef = useRef<HTMLDivElement>(null);
   const { n_layers, tokens, lens, vocab, n_prompt } = run;
+  useEffect(() => {
+    scrollRef.current?.scrollTo({ left: 0, top: 0 });
+  }, [run.run_id]);
   const T = tokens.length;
   const layers = Array.from({ length: n_layers }, (_, i) => n_layers - 1 - i);
   const active = selected ?? { layer: n_layers - 1, pos: T - 1 };
@@ -54,7 +58,7 @@ function LogitLensImpl({ run, selected, track, trackMode, onSelect, onHover }: P
   };
 
   return (
-    <div className="lens-scroll">
+    <div className="lens-scroll" ref={scrollRef}>
       <div
         ref={gridRef}
         className="lens-grid"

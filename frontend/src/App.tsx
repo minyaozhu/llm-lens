@@ -4,9 +4,10 @@ import { CellDetail } from "./components/CellDetail";
 import { LogitLens, type TrackMode } from "./components/LogitLens";
 import { PromptBar } from "./components/PromptBar";
 import { SaeTab } from "./components/SaeTab";
+import { AttentionTab } from "./components/AttentionTab";
 import { scale } from "./color";
 
-type Tab = "pred" | "sae";
+type Tab = "pred" | "sae" | "att";
 
 export default function App() {
   const [run, setRun] = useState<Run | null>(null);
@@ -139,7 +140,7 @@ export default function App() {
               <button role="tab" id="tab-sae" aria-controls="panel" aria-selected={tab === "sae"} className={`tab${tab === "sae" ? " active" : ""}`} onClick={() => setTab("sae")}>
                 SAE features
               </button>
-              <button role="tab" aria-selected="false" className="tab" disabled title="Coming in the attention slice">
+              <button role="tab" id="tab-att" aria-controls="panel" aria-selected={tab === "att"} className={`tab${tab === "att" ? " active" : ""}`} onClick={() => setTab("att")}>
                 Attention
               </button>
             </div>
@@ -147,6 +148,7 @@ export default function App() {
               {!selected && <p className="muted">Click a cell.</p>}
               {selected && tab === "pred" && <CellDetail run={run} cell={selected} track={track} />}
               {selected && tab === "sae" && <SaeTab run={run} cell={selected} steer={steer} onAddSteer={onAddSteer} />}
+              {selected && tab === "att" && <AttentionTab run={run} cell={selected} />}
             </div>
             {steer.length > 0 && (
               <div className="steer-queue" aria-label="Steering list">

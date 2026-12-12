@@ -75,6 +75,26 @@ export type FeatureActs = { layer: number; feature: number; label: string | null
 
 export type SteerFeature = { layer: number; id: number; label: string | null; strength: number };
 
+export type HeadRow = {
+  head: number;
+  weights: number[]; // sources 0..pos
+  bos: number;
+  self: number;
+  prev: number;
+  entropy: number;
+  top: { pos: number; w: number }[];
+};
+export type AttentionResult = { layer: number; pos: number; layer_type: string; heads: HeadRow[] };
+export type HeadMatrix = { layer: number; head: number; rows: number[][] };
+
+export async function getAttention(runId: string, layer: number, pos: number, signal?: AbortSignal): Promise<AttentionResult> {
+  return asJson<AttentionResult>(await fetch(`/api/runs/${runId}/attention?layer=${layer}&pos=${pos}`, { signal }));
+}
+
+export async function getHeadMatrix(runId: string, layer: number, head: number, signal?: AbortSignal): Promise<HeadMatrix> {
+  return asJson<HeadMatrix>(await fetch(`/api/runs/${runId}/attention/head?layer=${layer}&head=${head}`, { signal }));
+}
+
 export async function getSae(runId: string, layer: number, pos: number, signal?: AbortSignal): Promise<SaeResult> {
   return asJson<SaeResult>(await fetch(`/api/runs/${runId}/sae?layer=${layer}&pos=${pos}`, { signal }));
 }

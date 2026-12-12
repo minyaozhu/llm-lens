@@ -10,6 +10,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, Field
 
+from app.attention import attention_from, head_matrix
 from app.logit_lens import lens_grid, track_token
 from app.model import MODELS, LensModel, load_model
 from app.runs import MAX_TOKENS, RunStore, create_run
@@ -153,3 +154,20 @@ def get_sae_feature(run_id: str, layer: int, id: int):
         raise HTTPException(400, "feature id out of range")
     with State.gpu:
         return feature_acts(saes, run.resid, layer, id)
+
+
+@app.get("/api/runs/{run_id}/attention")
+def get_attention(run_id: str, layer: int, pos: int):
+    run = get_run(run_id)
+    check_cell(run, layer, pos)
+    model = get_model(run.model_key)
+    return {"layer_type": model.layer_types()[layer], **attention_from(run.patterns, layer, pos)}
+
+
+@app.get("/api/runs/{run_id}/attention/head")
+def get_attention_head(run_id: str, layer: int, head: int):
+    run = get_run(run_id)
+    check_cell(run, layer)
+    if not 0 <= head < run.patterns.shape[1]:
+        raise HTTPException(400, f"head must be in [0, {run.patterns.shape[1] - 1}]")
+    return head_matrix(run.patterns, layer, head)
