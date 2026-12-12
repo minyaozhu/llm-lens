@@ -1,6 +1,6 @@
 # LLM Internal-State Explorer
 
-Interactive local explorer for Gemma-2-2B internals: logit lens, Gemma Scope SAE features, attention, and feature steering. See [docs/SPEC.md](docs/SPEC.md) and the [glossary](docs/GLOSSARY.md).
+Interactive local explorer for Gemma-2-2B internals: logit lens, Gemma Scope SAE features, attention, and feature steering. See [docs/SPEC.md](docs/SPEC.md) (includes a glossary).
 
 ## Backend setup
 
