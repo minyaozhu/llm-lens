@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from "react";
+import type { ModelKey } from "../api";
 
 export const PRESETS: { label: string; prompt: string; gen: number }[] = [
   { label: "Eiffel Tower → Paris", prompt: "The Eiffel Tower is in the city of", gen: 0 },
@@ -11,16 +12,17 @@ export const PRESETS: { label: string; prompt: string; gen: number }[] = [
 
 type Props = {
   busy: boolean;
-  onRun: (prompt: string, gen: number) => void;
+  onRun: (prompt: string, gen: number, model: ModelKey) => void;
 };
 
 export function PromptBar({ busy, onRun }: Props) {
   const [prompt, setPrompt] = useState(PRESETS[0].prompt);
   const [gen, setGen] = useState(0);
+  const [model, setModel] = useState<ModelKey>("base");
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    if (prompt.trim()) onRun(prompt, gen);
+    if (prompt.trim()) onRun(prompt, gen, model);
   };
 
   return (
@@ -38,6 +40,13 @@ export function PromptBar({ busy, onRun }: Props) {
         />
       </label>
       <div className="prompt-controls">
+        <label className="model-select">
+          Model
+          <select value={model} onChange={(e) => setModel(e.target.value as ModelKey)}>
+            <option value="base">gemma-2-2b (base)</option>
+            <option value="it">gemma-2-2b-it (chat)</option>
+          </select>
+        </label>
         <label>
           Generate
           <input type="number" min={0} max={128} value={gen} onChange={(e) => setGen(Math.max(0, Math.min(128, Number(e.target.value) || 0)))} />
@@ -47,6 +56,11 @@ export function PromptBar({ busy, onRun }: Props) {
           {busy ? "Analyzing…" : "Analyze"}
         </button>
       </div>
+      {model === "it" && (
+        <p className="warn small model-warn">
+          Chat model: your prompt is wrapped in Gemma's chat template. First use loads a second model (~10 s). Gemma Scope SAEs were trained on the base model, so SAE features are less faithful here.
+        </p>
+      )}
       <div className="presets" role="group" aria-label="Example prompts">
         {PRESETS.map((p) => (
           <button
@@ -57,7 +71,7 @@ export function PromptBar({ busy, onRun }: Props) {
             onClick={() => {
               setPrompt(p.prompt);
               setGen(p.gen);
-              onRun(p.prompt, p.gen);
+              onRun(p.prompt, p.gen, model);
             }}
           >
             {p.label}

@@ -153,3 +153,33 @@ a.icon-btn:hover { border-color: var(--accent); }
 .col-labels div { position: relative; }
 .col-labels span { position: absolute; top: 2px; left: 50%; transform-origin: top left; transform: rotate(60deg); white-space: pre; }
 .hover-readout { min-height: 1.2em; margin: 0.4rem 0 0; font-family: ui-monospace, Menlo, monospace; }
+
+/* ---- Model toggle + steering drawer ---- */
+.model-select select { margin-left: 0.3rem; background: #0b0d12; border: 1px solid var(--border); border-radius: 6px; padding: 0.25rem; color: inherit; font: inherit; }
+.model-warn { grid-column: 1 / -1; }
+.steer-drawer { background: var(--panel); border: 1px solid var(--border); border-radius: 8px; flex-shrink: 0; }
+.steer-drawer.open { max-height: 42dvh; display: flex; flex-direction: column; }
+.steer-head { display: flex; align-items: center; gap: 0.75rem; padding: 0.35rem 0.6rem; }
+.steer-toggle { background: none; border: none; font-weight: 600; padding: 0.2rem 0.3rem; }
+.steer-body { display: grid; grid-template-columns: minmax(22rem, 1fr) minmax(0, 1.4fr); gap: 0.75rem; padding: 0 0.75rem 0.6rem; min-height: 0; overflow: auto; }
+.steer-controls { display: flex; flex-direction: column; gap: 0.4rem; min-width: 0; }
+.steer-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.3rem; }
+.steer-list li { display: grid; grid-template-columns: minmax(0, 1fr) 13rem auto auto; gap: 0.5rem; align-items: center; }
+.steer-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12.5px; }
+.steer-slider { display: flex; align-items: center; gap: 0.4rem; }
+.steer-slider input { flex: 1; accent-color: var(--accent); }
+.steer-slider output { width: 3.6rem; text-align: right; font-family: ui-monospace, Menlo, monospace; font-size: 12px; font-variant-numeric: tabular-nums; }
+.steer-slider output.pos { color: #8fe08f; }
+.steer-slider output.neg { color: #ff9a9a; }
+.steer-actions { display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap; }
+.steer-actions input { width: 4rem; margin: 0 0.25rem; }
+.steer-outputs { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; min-width: 0; }
+.steer-out { border: 1px solid var(--border); border-radius: 6px; padding: 0.5rem; min-width: 0; overflow: auto; }
+.steer-out.steered { border-color: #3d63c9; }
+.steer-out h3 { margin: 0 0 0.3rem; font-size: 13px; }
+.steer-out p { margin: 0; white-space: pre-wrap; font-family: ui-monospace, Menlo, monospace; font-size: 12px; line-height: 1.5; }
+.legend .chip { margin-left: 0.4rem; }
+.steer-list li { grid-template-columns: minmax(0, 1fr) 15rem auto auto; }
+.steer-slider output { width: 4.2rem; flex-shrink: 0; }
+.run-meta { display: flex; align-items: center; gap: 0.4rem; margin-left: auto; }
+.lens-toolbar { align-items: center; }

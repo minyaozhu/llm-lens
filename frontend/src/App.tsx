@@ -1,10 +1,11 @@
 import { useCallback, useRef, useState, type FormEvent } from "react";
-import { createRun, trackToken, type Cell, type Run, type SteerFeature, type Track } from "./api";
+import { createRun, exportRun, trackToken, type Cell, type ModelKey, type Run, type SteerFeature, type Track } from "./api";
 import { CellDetail } from "./components/CellDetail";
 import { LogitLens, type TrackMode } from "./components/LogitLens";
 import { PromptBar } from "./components/PromptBar";
 import { SaeTab } from "./components/SaeTab";
 import { AttentionTab } from "./components/AttentionTab";
+import { SteeringDrawer } from "./components/SteeringDrawer";
 import { scale } from "./color";
 
 type Tab = "pred" | "sae" | "att";
@@ -21,17 +22,23 @@ export default function App() {
   const [elapsed, setElapsed] = useState<number | null>(null);
   const [tab, setTab] = useState<Tab>("sae");
   const [steer, setSteer] = useState<SteerFeature[]>([]);
-  const onAddSteer = useCallback((f: SteerFeature) => setSteer((s) => (s.some((x) => x.layer === f.layer && x.id === f.id) ? s : [...s, f])), []);
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [runPrompt, setRunPrompt] = useState("");
+  const onAddSteer = useCallback((f: SteerFeature) => {
+    setSteer((s) => (s.some((x) => x.layer === f.layer && x.id === f.id) ? s : [...s, { ...f, strength: 0.5 }]));
+    setDrawerOpen(true);
+  }, []);
 
   const trackRef = useRef(trackInput);
   trackRef.current = trackInput;
 
-  const onRun = useCallback(async (prompt: string, gen: number) => {
+  const onRun = useCallback(async (prompt: string, gen: number, model: ModelKey) => {
     setBusy(true);
     setError(null);
     const t0 = performance.now();
     try {
-      const r = await createRun(prompt, gen);
+      const r = await createRun(prompt, gen, model);
+      setRunPrompt(prompt);
       // Keep tracking the same token across runs.
       const tr = trackRef.current ? await trackToken(r.run_id, trackRef.current).catch(() => null) : null;
       setRun(r);
@@ -125,6 +132,12 @@ export default function App() {
                 <span>{track && trackMode === "rank" ? "#1" : "100%"}</span>
                 {elapsed !== null && <span className="muted"> · {run.tokens.length} tokens in {(elapsed / 1000).toFixed(2)}s</span>}
               </div>
+              <div className="run-meta">
+                  <span className={`badge ${run.model === "it" ? "global" : "local"}`}>{run.model === "it" ? "gemma-2-2b-it · chat" : "gemma-2-2b · base"}</span>
+                  <button type="button" className="chip" onClick={() => exportRun(run.run_id).catch((e) => setError(String(e.message ?? e)))} title="Download tokens + logit-lens grid as JSON">
+                    Export JSON
+                  </button>
+              </div>
             </div>
             <LogitLens run={run} selected={selected} track={track} trackMode={trackMode} onSelect={onSelect} onHover={onHover} />
             <div className="inspector-strip" aria-live="off">
@@ -150,23 +163,11 @@ export default function App() {
               {selected && tab === "sae" && <SaeTab run={run} cell={selected} steer={steer} onAddSteer={onAddSteer} />}
               {selected && tab === "att" && <AttentionTab run={run} cell={selected} />}
             </div>
-            {steer.length > 0 && (
-              <div className="steer-queue" aria-label="Steering list">
-                <div className="small muted">Steering list ({steer.length}) · sliders &amp; generation arrive in the steering slice</div>
-                <ul>
-                  {steer.map((f) => (
-                    <li key={`${f.layer}:${f.id}`} className="chip">
-                      L{f.layer} #{f.id} <span className="muted">{f.label?.slice(0, 40)}</span>
-                      <button type="button" className="link" aria-label={`Remove feature ${f.id}`} onClick={() => setSteer((s) => s.filter((x) => x !== f))}>
-                        ×
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            )}
           </aside>
         </main>
+      )}
+      {run && (
+        <SteeringDrawer prompt={runPrompt} model={run.model} features={steer} onChange={setSteer} open={drawerOpen} onToggle={setDrawerOpen} />
       )}
     </div>
   );

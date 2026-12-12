@@ -15,6 +15,7 @@ from app.logit_lens import lens_grid, track_token
 from app.model import MODELS, LensModel, load_model
 from app.runs import MAX_TOKENS, RunStore, create_run
 from app.sae import SaeManager, feature_acts, features_at
+from app.steering import SteerSpec, steer_compare
 
 log = logging.getLogger("llm_lens")
 
@@ -53,6 +54,11 @@ class RunRequest(BaseModel):
     prompt: str = Field(min_length=1)
     gen_tokens: int = Field(0, ge=0, le=128)
     model: str = "base"
+    chat: bool = True  # only applies to the -it model: wrap prompt in the chat template
+
+
+def use_chat(req_model: str, chat: bool) -> bool:
+    return req_model == "it" and chat
 
 
 def tokens_payload(model: LensModel, ids: list[int]) -> list[dict]:
@@ -83,7 +89,7 @@ def post_run(req: RunRequest):
     model = get_model(req.model)
     with State.gpu:
         try:
-            run = create_run(model, req.prompt, req.gen_tokens)
+            run = create_run(model, req.prompt, req.gen_tokens, use_chat(req.model, req.chat))
         except ValueError as e:
             raise HTTPException(400, str(e))
         grid = lens_grid(model, run.resid)
@@ -93,6 +99,7 @@ def post_run(req: RunRequest):
     return {
         "run_id": run.run_id,
         "model": run.model_key,
+        "chat": run.chat,
         "n_layers": model.n_layers,
         "n_heads": model.n_heads,
         "layer_types": model.layer_types(),
@@ -171,3 +178,57 @@ def get_attention_head(run_id: str, layer: int, head: int):
     if not 0 <= head < run.patterns.shape[1]:
         raise HTTPException(400, f"head must be in [0, {run.patterns.shape[1] - 1}]")
     return head_matrix(run.patterns, layer, head)
+
+
+class SteerFeatureReq(BaseModel):
+    layer: int = Field(ge=0, le=25)
+    id: int = Field(ge=0)
+    strength: float = Field(ge=-10, le=10)  # multiple of the layer's mean residual norm
+
+
+class SteerRequest(BaseModel):
+    prompt: str = Field(min_length=1)
+    model: str = "base"
+    chat: bool = True
+    gen_tokens: int = Field(32, ge=1, le=128)
+    features: list[SteerFeatureReq] = Field(default_factory=list, max_length=16)
+
+
+@app.post("/api/steer")
+def post_steer(req: SteerRequest):
+    model = get_model(req.model)
+    saes = get_saes()
+    for f in req.features:
+        if f.id >= saes[f.layer].cfg.d_sae:
+            raise HTTPException(400, f"feature id {f.id} out of range")
+    specs = [SteerSpec(f.layer, f.id, f.strength) for f in req.features]
+    with State.gpu:
+        toks = model.encode(req.prompt, use_chat(req.model, req.chat))
+        if toks.shape[1] + req.gen_tokens > MAX_TOKENS:
+            raise HTTPException(400, f"prompt + generation exceeds {MAX_TOKENS} tokens")
+        res = steer_compare(model, saes, toks, specs, req.gen_tokens)
+    return {"model": req.model, "chat": use_chat(req.model, req.chat), **res}
+
+
+@app.get("/api/runs/{run_id}/export")
+def export_run(run_id: str):
+    """JSON dump of a run: tokens + full logit-lens grid (attention/SAE data are fetched on demand)."""
+    run = get_run(run_id)
+    model = get_model(run.model_key)
+    with State.gpu:
+        grid = lens_grid(model, run.resid)
+    tok = model.tokenizer
+    return {
+        "run_id": run.run_id,
+        "model": run.model_key,
+        "model_name": MODELS[run.model_key],
+        "chat": run.chat,
+        "prompt": run.prompt,
+        "n_prompt": run.n_prompt,
+        "tokens": tokens_payload(model, run.token_ids),
+        "layer_types": model.layer_types(),
+        "logit_lens": {
+            "top_tokens": [[[tok.decode([i]) for i in cell] for cell in layer] for layer in grid["ids"]],
+            **grid,
+        },
+    }

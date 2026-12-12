@@ -49,9 +49,11 @@ flowchart TD
 - Click a head → full T×T heatmap in a modal `<dialog>` (canvas, hover readout, selected query row outlined). Local/global layer shown as a badge.
 
 ### Steering
-- Features added from SAE tab, each with ± strength slider.
-- Add `strength × decoder_direction` to residual stream at the feature's layer for all positions during generation.
-- Show baseline and steered generations side by side.
+- Collapsible bottom drawer holding features queued via **+** in the SAE tab, each with a ± relative strength slider (`-2×` to `+2×`, default `+0.5×`) and reset/remove controls.
+- Strength is a multiple of that layer's mean residual-stream norm (excluding `<bos>`) on the current prompt, since norms grow from ~70 at L0 to ~600 at L24.
+- Adds `abs_strength × unit_norm(W_dec[feature])` at the feature's layer for all non-`<bos>` positions during greedy generation.
+- Shows baseline and steered outputs side by side, plus applied absolute strengths.
+- Includes the `base` / `-it` (chat template) model toggle with SAE fidelity warnings, and **Export JSON** for the active run.
 
 ## Backend API (sketch)
 
@@ -143,13 +145,14 @@ Terms used in the app, this spec, and the code.
 | **Attention sink** | Heads often park most of their attention on `<bos>` when there's nothing useful to attend to. The "rescale ignoring `<bos>`" toggle hides this so the rest of the pattern is visible. |
 | **Previous-token head** | A head that mostly attends to the token right before the current one (the "prev %" stat). It's a building block of induction circuits. |
 
-### Steering (coming later)
+### Steering (Steering drawer)
 
 | Term | Meaning |
 |---|---|
-| **Feature steering** | Adding `strength × decoder direction` of chosen features to the residual stream during generation, to push the model toward (or away from) a concept. |
-| **Strength** | How much of the feature direction to add. Positive boosts the concept, negative suppresses it. |
-| **Steering list** | Features queued with the **+** button in the SAE tab. |
+| **Feature steering** | Adding `strength × decoder direction` of chosen features to the residual stream (at all non-`<bos>` positions) during generation, to push the model toward or away from a concept. |
+| **Relative strength (`×`)** | Multiple of the layer's mean residual-stream norm on the current prompt. Norms grow ~70 → ~600 across layers, so relative strength behaves consistently across layers (≈ `0.3×–1×` steers cleanly; `2×+` breaks fluency). Positive boosts, negative suppresses. |
+| **Steering drawer** | Collapsible panel at the bottom of the app with sliders for features queued via **+** in the SAE tab, generating baseline vs. steered outputs side by side. |
+| **Chat template (`-it`)** | Wraps the prompt in `<start_of_turn>user … <end_of_turn><start_of_turn>model` for `gemma-2-2b-it`. Gemma Scope SAEs still run on it, with a fidelity warning. |
 
 ### Tooling
 

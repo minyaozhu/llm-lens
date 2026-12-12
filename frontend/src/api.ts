@@ -6,9 +6,12 @@ export type LensGrid = {
   entropy: number[][];
 };
 
+export type ModelKey = "base" | "it";
+
 export type Run = {
   run_id: string;
-  model: string;
+  model: ModelKey;
+  chat: boolean;
   n_layers: number;
   n_heads: number;
   layer_types: string[];
@@ -42,11 +45,11 @@ async function asJson<T>(r: Response): Promise<T> {
   return r.json() as Promise<T>;
 }
 
-export async function createRun(prompt: string, genTokens: number): Promise<Run> {
+export async function createRun(prompt: string, genTokens: number, model: ModelKey = "base"): Promise<Run> {
   const r = await fetch("/api/runs", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ prompt, gen_tokens: genTokens, model: "base" }),
+    body: JSON.stringify({ prompt, gen_tokens: genTokens, model }),
   });
   return asJson<Run>(r);
 }
@@ -101,4 +104,33 @@ export async function getSae(runId: string, layer: number, pos: number, signal?:
 
 export async function getFeatureActs(runId: string, layer: number, id: number, signal?: AbortSignal): Promise<FeatureActs> {
   return asJson<FeatureActs>(await fetch(`/api/runs/${runId}/sae/feature?layer=${layer}&id=${id}`, { signal }));
+}
+
+export type SteerResult = {
+  model: ModelKey;
+  chat: boolean;
+  baseline: string;
+  steered: string;
+  applied: { layer: number; id: number; abs_strength: number }[];
+  layer_norms: Record<string, number>;
+};
+
+export async function steer(prompt: string, model: ModelKey, genTokens: number, features: SteerFeature[]): Promise<SteerResult> {
+  const r = await fetch("/api/steer", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ prompt, model, gen_tokens: genTokens, features: features.map((f) => ({ layer: f.layer, id: f.id, strength: f.strength })) }),
+  });
+  return asJson<SteerResult>(r);
+}
+
+/** Download the run as a JSON file. */
+export async function exportRun(runId: string): Promise<void> {
+  const data = await asJson<unknown>(await fetch(`/api/runs/${runId}/export`));
+  const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 1)], { type: "application/json" }));
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `llm-lens-run-${runId}.json`;
+  a.click();
+  URL.revokeObjectURL(url);
 }

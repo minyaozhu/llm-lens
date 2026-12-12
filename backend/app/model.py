@@ -79,6 +79,16 @@ class LensModel:
             return list(types)
         return ["sliding_attention" if i % 2 == 0 else "full_attention" for i in range(self.n_layers)]
 
+    def encode(self, prompt: str, chat: bool = False) -> torch.Tensor:
+        """Tokenize to [1, T] with <bos>. chat=True wraps the prompt in the model's chat template
+        (a user turn + start of the model turn), which is what the -it model expects."""
+        if chat:
+            text = self.tokenizer.apply_chat_template(
+                [{"role": "user", "content": prompt}], tokenize=False, add_generation_prompt=True
+            )
+            return self.bridge.to_tokens(text, prepend_bos=False)  # template already starts with <bos>
+        return self.bridge.to_tokens(prompt)
+
     @torch.no_grad()
     def lens_logits(self, resid: torch.Tensor) -> torch.Tensor:
         """Residual stream -> logits via final RMSNorm, unembed and logit soft-cap.

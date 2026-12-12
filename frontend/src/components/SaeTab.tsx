@@ -36,6 +36,9 @@ export function SaeTab({ run, cell, steer, onAddSteer }: Props) {
 
       {sae.loading && !data && <p className="muted">Loading features… (first request waits for the SAEs to finish loading)</p>}
       {sae.error && <p className="error">{sae.error}</p>}
+      {run.model === "it" && (
+        <p className="warn small">⚠ Chat (-it) model: these SAEs were trained on the base model, so features and reconstruction are less faithful.</p>
+      )}
       {data?.is_bos && (
         <p className="warn small">
           ⚠ &lt;bos&gt; has a huge-norm residual that SAEs reconstruct poorly; its features are not meaningful.

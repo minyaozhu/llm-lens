@@ -18,6 +18,8 @@ MAX_TOKENS = 256
 class Run:
     run_id: str
     model_key: str
+    prompt: str
+    chat: bool
     token_ids: list[int]
     n_prompt: int
     resid: torch.Tensor  # [n_layers, T, d_model] on model device
@@ -46,9 +48,9 @@ class RunStore:
 
 
 @torch.no_grad()
-def create_run(model: LensModel, prompt: str, gen_tokens: int = 0) -> Run:
+def create_run(model: LensModel, prompt: str, gen_tokens: int = 0, chat: bool = False) -> Run:
     bridge = model.bridge
-    toks = bridge.to_tokens(prompt)  # [1, T] with <bos>
+    toks = model.encode(prompt, chat)  # [1, T] with <bos>
     if toks.shape[1] > MAX_TOKENS:
         raise ValueError(f"prompt is {toks.shape[1]} tokens; max is {MAX_TOKENS}")
     n_prompt = toks.shape[1]
@@ -64,6 +66,8 @@ def create_run(model: LensModel, prompt: str, gen_tokens: int = 0) -> Run:
     return Run(
         run_id=uuid.uuid4().hex[:12],
         model_key=model.key,
+        prompt=prompt,
+        chat=chat,
         token_ids=toks[0].tolist(),
         n_prompt=n_prompt,
         resid=resid,
