@@ -1,9 +1,12 @@
 import { useCallback, useRef, useState, type FormEvent } from "react";
-import { createRun, trackToken, type Cell, type Run, type Track } from "./api";
+import { createRun, trackToken, type Cell, type Run, type SteerFeature, type Track } from "./api";
 import { CellDetail } from "./components/CellDetail";
 import { LogitLens, type TrackMode } from "./components/LogitLens";
 import { PromptBar } from "./components/PromptBar";
+import { SaeTab } from "./components/SaeTab";
 import { scale } from "./color";
+
+type Tab = "pred" | "sae";
 
 export default function App() {
   const [run, setRun] = useState<Run | null>(null);
@@ -15,6 +18,9 @@ export default function App() {
   const [track, setTrack] = useState<Track | null>(null);
   const [trackMode, setTrackMode] = useState<TrackMode>("prob");
   const [elapsed, setElapsed] = useState<number | null>(null);
+  const [tab, setTab] = useState<Tab>("sae");
+  const [steer, setSteer] = useState<SteerFeature[]>([]);
+  const onAddSteer = useCallback((f: SteerFeature) => setSteer((s) => (s.some((x) => x.layer === f.layer && x.id === f.id) ? s : [...s, f])), []);
 
   const trackRef = useRef(trackInput);
   trackRef.current = trackInput;
@@ -127,20 +133,36 @@ export default function App() {
 
           <aside className="sidebar" aria-label="Selected cell">
             <div className="tabs" role="tablist">
-              <button role="tab" aria-selected="true" className="tab active">
+              <button role="tab" id="tab-pred" aria-controls="panel" aria-selected={tab === "pred"} className={`tab${tab === "pred" ? " active" : ""}`} onClick={() => setTab("pred")}>
                 Prediction
               </button>
-              <button role="tab" aria-selected="false" className="tab" disabled title="Coming in the SAE slice">
+              <button role="tab" id="tab-sae" aria-controls="panel" aria-selected={tab === "sae"} className={`tab${tab === "sae" ? " active" : ""}`} onClick={() => setTab("sae")}>
                 SAE features
               </button>
               <button role="tab" aria-selected="false" className="tab" disabled title="Coming in the attention slice">
                 Attention
               </button>
             </div>
-            {selected ? <CellDetail run={run} cell={selected} track={track} /> : <p className="muted">Click a cell.</p>}
-            <p className="muted small">
-              Click a cell (or use arrow keys) to select a token + layer. SAE features and attention for the selection arrive in the next slices.
-            </p>
+            <div id="panel" role="tabpanel" aria-labelledby={`tab-${tab}`} className="tab-panel">
+              {!selected && <p className="muted">Click a cell.</p>}
+              {selected && tab === "pred" && <CellDetail run={run} cell={selected} track={track} />}
+              {selected && tab === "sae" && <SaeTab run={run} cell={selected} steer={steer} onAddSteer={onAddSteer} />}
+            </div>
+            {steer.length > 0 && (
+              <div className="steer-queue" aria-label="Steering list">
+                <div className="small muted">Steering list ({steer.length}) · sliders &amp; generation arrive in the steering slice</div>
+                <ul>
+                  {steer.map((f) => (
+                    <li key={`${f.layer}:${f.id}`} className="chip">
+                      L{f.layer} #{f.id} <span className="muted">{f.label?.slice(0, 40)}</span>
+                      <button type="button" className="link" aria-label={`Remove feature ${f.id}`} onClick={() => setSteer((s) => s.filter((x) => x !== f))}>
+                        ×
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
           </aside>
         </main>
       )}

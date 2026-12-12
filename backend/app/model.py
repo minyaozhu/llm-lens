@@ -12,7 +12,9 @@ import os
 # Xet downloads fail on this network; force plain HTTP before HF libs are imported.
 os.environ.setdefault("HF_HUB_DISABLE_XET", "1")
 
+import contextlib
 import logging
+import threading
 import time
 from dataclasses import dataclass, field
 
@@ -119,14 +121,27 @@ def load_model(key: str = "base", device: str | None = None, dtype: str | None =
     return LensModel(key=key, bridge=bridge, device=device)
 
 
-def load_saes(layers: list[int] | None = None, device: str | None = None, n_layers: int = 26) -> SaeSet:
+def load_saes(
+    layers: list[int] | None = None,
+    device: str | None = None,
+    n_layers: int = 26,
+    device_lock: "threading.Lock | None" = None,
+) -> SaeSet:
+    """Load Gemma Scope SAEs.
+
+    Each SAE is read on CPU, then moved to `device` while holding `device_lock` (if given):
+    MPS aborts the process if two threads use it at once, so this must not overlap a forward pass.
+    """
     device = device or default_device()
     layers = list(range(n_layers)) if layers is None else layers
     out = SaeSet()
     t = time.time()
     for layer in layers:
-        sae = SAE.from_pretrained(SAE_RELEASE, f"layer_{layer}/width_{SAE_WIDTH}/canonical", device=device)
+        sae = SAE.from_pretrained(SAE_RELEASE, f"layer_{layer}/width_{SAE_WIDTH}/canonical", device="cpu")
         sae.eval()
+        if device != "cpu":
+            with device_lock or contextlib.nullcontext():
+                sae.to(device)
         out.saes[layer] = sae
     log.info("loaded %d SAEs in %.1fs", len(out), time.time() - t)
     return out

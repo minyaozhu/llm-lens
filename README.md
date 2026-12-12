@@ -10,6 +10,7 @@ uv sync
 hf auth login                     # needs Gemma license accepted on HF
 export HF_HUB_DISABLE_XET=1       # Xet downloads fail on some networks
 uv run python scripts/sanity_check.py   # first run downloads ~10 GB model + ~7 GB SAEs
+uv run python scripts/fetch_labels.py   # Neuronpedia feature labels -> data/cache/labels (~21 MB, ~3 min)
 ```
 
 ## Run the app

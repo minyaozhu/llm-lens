@@ -13,6 +13,7 @@ from pydantic import BaseModel, Field
 from app.logit_lens import lens_grid, track_token
 from app.model import MODELS, LensModel, load_model
 from app.runs import MAX_TOKENS, RunStore, create_run
+from app.sae import SaeManager, feature_acts, features_at
 
 log = logging.getLogger("llm_lens")
 
@@ -20,7 +21,8 @@ log = logging.getLogger("llm_lens")
 class State:
     models: dict[str, LensModel] = {}
     runs = RunStore()
-    gpu = threading.Lock()  # serialize all model work
+    gpu = threading.Lock()  # serialize all model work (MPS is not thread-safe)
+    saes = SaeManager(device_lock=gpu)
 
 
 def get_model(key: str) -> LensModel:
@@ -38,6 +40,8 @@ async def lifespan(app: FastAPI):
     logging.basicConfig(level=logging.INFO)
     if os.environ.get("LLM_LENS_PRELOAD", "1") == "1":
         get_model("base")
+    if os.environ.get("LLM_LENS_PRELOAD_SAES", "1") == "1":
+        State.saes.start()
     yield
 
 
@@ -64,7 +68,13 @@ def get_run(run_id: str):
 
 @app.get("/api/health")
 def health():
-    return {"ok": True, "loaded_models": list(State.models), "max_tokens": MAX_TOKENS}
+    return {
+        "ok": True,
+        "loaded_models": list(State.models),
+        "max_tokens": MAX_TOKENS,
+        "saes_ready": State.saes.ready,
+        "saes_error": State.saes.error,
+    }
 
 
 @app.post("/api/runs")
@@ -107,3 +117,39 @@ def get_track(run_id: str, token: str):
         "multi_token": len(ids) > 1,
         **res,
     }
+
+
+def get_saes():
+    try:
+        return State.saes.wait()
+    except TimeoutError as e:
+        raise HTTPException(503, str(e))
+    except RuntimeError as e:
+        raise HTTPException(500, str(e))
+
+
+def check_cell(run, layer: int, pos: int | None = None) -> None:
+    if not 0 <= layer < run.resid.shape[0]:
+        raise HTTPException(400, f"layer must be in [0, {run.resid.shape[0] - 1}]")
+    if pos is not None and not 0 <= pos < len(run.token_ids):
+        raise HTTPException(400, f"pos must be in [0, {len(run.token_ids) - 1}]")
+
+
+@app.get("/api/runs/{run_id}/sae")
+def get_sae(run_id: str, layer: int, pos: int, k: int = 20):
+    run = get_run(run_id)
+    check_cell(run, layer, pos)
+    saes = get_saes()
+    with State.gpu:
+        return features_at(saes, run.resid, layer, pos, k=max(1, min(k, 100)))
+
+
+@app.get("/api/runs/{run_id}/sae/feature")
+def get_sae_feature(run_id: str, layer: int, id: int):
+    run = get_run(run_id)
+    check_cell(run, layer)
+    saes = get_saes()
+    if not 0 <= id < saes[layer].cfg.d_sae:
+        raise HTTPException(400, "feature id out of range")
+    with State.gpu:
+        return feature_acts(saes, run.resid, layer, id)

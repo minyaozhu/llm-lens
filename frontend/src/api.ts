@@ -60,3 +60,25 @@ export async function trackToken(runId: string, token: string): Promise<Track> {
 export function showToken(t: string): string {
   return t.replace(/\n/g, "⏎").replace(/\t/g, "⇥").replace(/^ /, "·").replace(/ /g, "·") || "∅";
 }
+
+export type SaeFeature = { id: number; act: number; label: string | null; url: string };
+
+export type SaeResult = {
+  layer: number;
+  pos: number;
+  is_bos: boolean;
+  features: SaeFeature[];
+  stats: { l0: number; d_sae: number; cosine: number; rel_error: number; run_var_explained: number | null };
+};
+
+export type FeatureActs = { layer: number; feature: number; label: string | null; url: string; acts: number[]; max: number };
+
+export type SteerFeature = { layer: number; id: number; label: string | null; strength: number };
+
+export async function getSae(runId: string, layer: number, pos: number, signal?: AbortSignal): Promise<SaeResult> {
+  return asJson<SaeResult>(await fetch(`/api/runs/${runId}/sae?layer=${layer}&pos=${pos}`, { signal }));
+}
+
+export async function getFeatureActs(runId: string, layer: number, id: number, signal?: AbortSignal): Promise<FeatureActs> {
+  return asJson<FeatureActs>(await fetch(`/api/runs/${runId}/sae/feature?layer=${layer}&id=${id}`, { signal }));
+}

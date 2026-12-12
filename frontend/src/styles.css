@@ -93,3 +93,37 @@ input, textarea { background: #0b0d12; border: 1px solid var(--border); border-r
 .tabs { display: flex; gap: 0.25rem; border-bottom: 1px solid var(--border); }
 .tab { border: none; border-bottom: 2px solid transparent; border-radius: 0; background: none; }
 .tab.active { border-bottom-color: var(--accent); }
+
+/* ---- SAE tab ---- */
+.workspace { grid-template-columns: minmax(0, 1fr) 26rem; }
+.tab-panel { display: flex; flex-direction: column; gap: 0.6rem; min-height: 0; }
+.sae-tab { display: flex; flex-direction: column; gap: 0.5rem; }
+.warn { color: #ffcf6e; margin: 0; }
+.feature-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.feature-list li { display: grid; grid-template-columns: 1fr auto auto; gap: 2px; align-items: stretch; }
+.feature-list li.focus .feature-main { border-color: #ff8c32; }
+.feature-main {
+  position: relative; display: grid; grid-template-columns: 1fr auto; gap: 0.5rem; align-items: center;
+  text-align: left; padding: 0.3rem 0.5rem; background: #1d212b; overflow: hidden; isolation: isolate;
+}
+.feature-bar { position: absolute; inset: 0 auto 0 0; background: rgb(122 162 255 / 0.18); z-index: -1; }
+.feature-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12.5px; }
+.feature-meta { font-family: ui-monospace, Menlo, monospace; font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.icon-btn { display: grid; place-items: center; width: 1.9rem; padding: 0; text-decoration: none; color: var(--text); background: #1d212b; border: 1px solid var(--border); border-radius: 6px; }
+a.icon-btn:hover { border-color: var(--accent); }
+.feature-text { border: 1px solid var(--border); border-radius: 6px; padding: 0.5rem; display: flex; flex-direction: column; gap: 0.3rem; }
+.token-flow { margin: 0; font-family: ui-monospace, Menlo, monospace; font-size: 12px; line-height: 1.7; white-space: pre-wrap; word-break: break-word; }
+.tok-span { border-radius: 2px; }
+.tok-span.cur { outline: 1px solid #fff; }
+.sae-footer { border-top: 1px solid var(--border); padding-top: 0.4rem; }
+.steer-queue { margin-top: auto; border-top: 1px solid var(--border); padding-top: 0.5rem; }
+.steer-queue ul { list-style: none; margin: 0.3rem 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 0.3rem; }
+.steer-queue .chip { background: #232838; border: 1px solid var(--border); font-size: 11.5px; display: flex; gap: 0.4rem; align-items: center; }
+
+/* fixes: no flex shrinking inside scrolling sidebar; 2-line labels */
+.sidebar > *, .tab-panel > *, .sae-tab > * { flex-shrink: 0; }
+.feature-label {
+  white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2;
+  line-height: 1.25;
+}
+.steer-queue { background: var(--panel); }
