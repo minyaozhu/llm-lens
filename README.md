@@ -12,6 +12,18 @@ export HF_HUB_DISABLE_XET=1       # Xet downloads fail on some networks
 uv run python scripts/sanity_check.py   # first run downloads ~10 GB model + ~7 GB SAEs
 ```
 
+## Run the app
+
+```bash
+# terminal 1 — API (loads the model on startup, ~5 s)
+cd backend && uv run uvicorn app.main:app --port 8000
+# terminal 2 — UI
+cd frontend && npm install && npx vite
+# open http://localhost:5173
+```
+
+Tests: `cd backend && uv run pytest`
+
 ## Notes
 - TransformerLens v4: uses `TransformerBridge` with `enable_compatibility_mode(no_processing=True)` so residuals match the raw model Gemma Scope was trained on.
 - Runs in float32 on Apple Silicon MPS by default (`LLM_LENS_DTYPE` to override).

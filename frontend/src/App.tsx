@@ -1,0 +1,149 @@
+import { useCallback, useRef, useState, type FormEvent } from "react";
+import { createRun, trackToken, type Cell, type Run, type Track } from "./api";
+import { CellDetail } from "./components/CellDetail";
+import { LogitLens, type TrackMode } from "./components/LogitLens";
+import { PromptBar } from "./components/PromptBar";
+import { scale } from "./color";
+
+export default function App() {
+  const [run, setRun] = useState<Run | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [selected, setSelected] = useState<Cell | null>(null);
+  const [hover, setHover] = useState<Cell | null>(null);
+  const [trackInput, setTrackInput] = useState("");
+  const [track, setTrack] = useState<Track | null>(null);
+  const [trackMode, setTrackMode] = useState<TrackMode>("prob");
+  const [elapsed, setElapsed] = useState<number | null>(null);
+
+  const trackRef = useRef(trackInput);
+  trackRef.current = trackInput;
+
+  const onRun = useCallback(async (prompt: string, gen: number) => {
+    setBusy(true);
+    setError(null);
+    const t0 = performance.now();
+    try {
+      const r = await createRun(prompt, gen);
+      // Keep tracking the same token across runs.
+      const tr = trackRef.current ? await trackToken(r.run_id, trackRef.current).catch(() => null) : null;
+      setRun(r);
+      setSelected({ layer: r.n_layers - 1, pos: r.n_prompt - 1 });
+      setTrack(tr);
+      setElapsed(performance.now() - t0);
+    } catch (e) {
+      setError(String((e as Error).message ?? e));
+    } finally {
+      setBusy(false);
+    }
+  }, []);
+
+  const onTrack = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!run) return;
+    if (!trackInput) {
+      setTrack(null);
+      return;
+    }
+    try {
+      setTrack(await trackToken(run.run_id, trackInput));
+      setError(null);
+    } catch (err) {
+      setError(String((err as Error).message ?? err));
+    }
+  };
+
+  const onSelect = useCallback((c: Cell) => setSelected(c), []);
+  const onHover = useCallback((c: Cell | null) => setHover(c), []);
+  const inspectCell = hover ?? selected;
+
+  return (
+    <div className="app">
+      <header className="app-header">
+        <h1>
+          LLM Lens <span className="muted">· Gemma-2-2B internal state</span>
+        </h1>
+      </header>
+
+      <PromptBar busy={busy} onRun={onRun} />
+      {error && (
+        <p className="error" role="alert">
+          {error}
+        </p>
+      )}
+
+      {!run && !busy && <p className="empty">Pick an example or type a prompt and press Analyze.</p>}
+
+      {run && (
+        <main className="workspace">
+          <section className="lens-panel" aria-label="Logit lens">
+            <div className="lens-toolbar">
+              <form className="track-form" onSubmit={onTrack}>
+                <label>
+                  Track token
+                  <input value={trackInput} onChange={(e) => setTrackInput(e.target.value)} placeholder='e.g. " Paris"' title="Leading spaces matter: ' Paris' and 'Paris' are different tokens" />
+                </label>
+                <button type="submit">Track</button>
+                {track && (
+                  <>
+                    <fieldset className="seg">
+                      <legend className="sr-only">Color by</legend>
+                      <label>
+                        <input type="radio" name="tm" checked={trackMode === "prob"} onChange={() => setTrackMode("prob")} /> prob
+                      </label>
+                      <label>
+                        <input type="radio" name="tm" checked={trackMode === "rank"} onChange={() => setTrackMode("rank")} /> rank
+                      </label>
+                    </fieldset>
+                    <span className="muted">
+                      tracking <code>{JSON.stringify(track.token_text)}</code>
+                      {track.multi_token && " (first sub-token only)"}
+                    </span>
+                    <button
+                      type="button"
+                      className="link"
+                      onClick={() => {
+                        setTrack(null);
+                        setTrackInput("");
+                      }}
+                    >
+                      clear
+                    </button>
+                  </>
+                )}
+              </form>
+              <div className="legend" aria-hidden="true">
+                <span>{track && trackMode === "rank" ? "rank 10k+" : "0%"}</span>
+                <span className="legend-bar" style={{ background: `linear-gradient(to right, ${[0, 0.25, 0.5, 0.75, 1].map(scale).join(",")})` }} />
+                <span>{track && trackMode === "rank" ? "#1" : "100%"}</span>
+                {elapsed !== null && <span className="muted"> · {run.tokens.length} tokens in {(elapsed / 1000).toFixed(2)}s</span>}
+              </div>
+            </div>
+            <LogitLens run={run} selected={selected} track={track} trackMode={trackMode} onSelect={onSelect} onHover={onHover} />
+            <div className="inspector-strip" aria-live="off">
+              {inspectCell && <CellDetail run={run} cell={inspectCell} track={track} compact />}
+            </div>
+          </section>
+
+          <aside className="sidebar" aria-label="Selected cell">
+            <div className="tabs" role="tablist">
+              <button role="tab" aria-selected="true" className="tab active">
+                Prediction
+              </button>
+              <button role="tab" aria-selected="false" className="tab" disabled title="Coming in the SAE slice">
+                SAE features
+              </button>
+              <button role="tab" aria-selected="false" className="tab" disabled title="Coming in the attention slice">
+                Attention
+              </button>
+            </div>
+            {selected ? <CellDetail run={run} cell={selected} track={track} /> : <p className="muted">Click a cell.</p>}
+            <p className="muted small">
+              Click a cell (or use arrow keys) to select a token + layer. SAE features and attention for the selection arrive in the next slices.
+            </p>
+          </aside>
+        </main>
+      )}
+    </div>
+  );
+}
