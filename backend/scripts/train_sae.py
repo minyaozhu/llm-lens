@@ -29,6 +29,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import torch
 from sae_lens import (
+    BatchTopKTrainingSAEConfig,
     JumpReLUTrainingSAEConfig,
     LanguageModelSAERunnerConfig,
     LanguageModelSAETrainingRunner,
@@ -76,6 +77,8 @@ PRESETS = {
 def main() -> int:
     ap = argparse.ArgumentParser(description="Train a JumpReLU SAE on Gemma-2-2B.")
     ap.add_argument("--preset", choices=list(PRESETS), default="smoke")
+    ap.add_argument("--arch", choices=["batchtopk", "jumprelu"], default="batchtopk", help="SAE architecture (batchtopk enforces exact L0=k)")
+    ap.add_argument("--k", type=int, default=100, help="Target L0 active features (batchtopk)")
     ap.add_argument("--model", choices=list(MODELS), default="base")
     ap.add_argument("--layer", type=int, default=12, help="Gemma-2-2B layer (0..25)")
     ap.add_argument("--dataset", default=None, help="HuggingFace text dataset path")
@@ -103,16 +106,27 @@ def main() -> int:
     train_batch = p["train_batch"]
     total_steps = max(1, tokens // train_batch)
 
-    sae_cfg = JumpReLUTrainingSAEConfig(
-        d_in=D_MODEL,
-        d_sae=d_sae,
-        dtype=dtype,
-        device=device,
-        l0_coefficient=args.l0_coeff,
-        l0_warm_up_steps=max(1, total_steps // 20),
-        jumprelu_init_threshold=0.01,
-        jumprelu_bandwidth=0.05,
-    )
+    if args.arch == "batchtopk":
+        sae_cfg = BatchTopKTrainingSAEConfig(
+            d_in=D_MODEL,
+            d_sae=d_sae,
+            k=args.k,
+            dtype=dtype,
+            device=device,
+            normalize_activations="expected_average_only_in",
+        )
+    else:
+        sae_cfg = JumpReLUTrainingSAEConfig(
+            d_in=D_MODEL,
+            d_sae=d_sae,
+            dtype=dtype,
+            device=device,
+            normalize_activations="expected_average_only_in",
+            l0_coefficient=args.l0_coeff,
+            l0_warm_up_steps=max(1, total_steps // 20),
+            jumprelu_init_threshold=0.1,
+            jumprelu_bandwidth=0.05,
+        )
 
     cfg = LanguageModelSAERunnerConfig(
         sae=sae_cfg,
@@ -146,8 +160,8 @@ def main() -> int:
     )
 
     print(
-        f"Training JumpReLU SAE: model={MODELS[args.model]} layer=L{args.layer} "
-        f"d_sae={d_sae} tokens={tokens:,} device={device} dtype={dtype} dataset={dataset}",
+        f"Training {args.arch} SAE: model={MODELS[args.model]} layer=L{args.layer} "
+        f"d_sae={d_sae} k={args.k} tokens={tokens:,} device={device} dtype={dtype} dataset={dataset}",
         flush=True,
     )
     runner = LanguageModelSAETrainingRunner(cfg)
