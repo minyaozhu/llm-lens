@@ -25,6 +25,17 @@ cd frontend && npm install && npx vite
 
 Tests: `cd backend && uv run pytest`
 
+## Train a custom SAE (Mac or GCP Spot GPU)
+
+```bash
+cd backend
+uv run python scripts/train_sae.py --preset smoke      # ~1 min sanity test on Mac
+uv run python scripts/train_sae.py --preset overnight  # 50M tokens, L12, 16k width on Mac
+uv run python scripts/train_sae.py --preset gcp        # 500M tokens on GCP Spot GPU
+```
+
+See [docs/GCP_SPOT_SETUP.md](docs/GCP_SPOT_SETUP.md) for `gcloud` Spot GPU setup and checkpoint resumption.
+
 ## Notes
 - TransformerLens v4: uses `TransformerBridge` with `enable_compatibility_mode(no_processing=True)` so residuals match the raw model Gemma Scope was trained on.
 - Runs in float32 on Apple Silicon MPS by default (`LLM_LENS_DTYPE` to override).
