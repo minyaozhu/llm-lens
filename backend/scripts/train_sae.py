@@ -148,6 +148,7 @@ def main() -> int:
         dtype=dtype,
         act_store_device="cpu",
         exclude_special_tokens=True,  # skip <bos> huge-norm outlier
+        n_batches_for_norm_estimate=100,
         n_checkpoints=p["n_checkpoints"],
         checkpoint_path=args.out,
         save_final_checkpoint=True,
