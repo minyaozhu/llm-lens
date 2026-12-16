@@ -32,7 +32,7 @@ gcloud compute instances create llm-lens-l4 \
   --provisioning-model=SPOT \
   --instance-termination-action=STOP \
   --maintenance-policy=TERMINATE \
-  --image-family=pytorch-latest-gpu \
+  --image-family=pytorch-2-9-cu129-ubuntu-2404-nvidia-580 \
   --image-project=deeplearning-platform-release \
   --boot-disk-size=150GB \
   --boot-disk-type=pd-balanced \
@@ -48,7 +48,7 @@ gcloud compute instances create llm-lens-a100 \
   --provisioning-model=SPOT \
   --instance-termination-action=STOP \
   --maintenance-policy=TERMINATE \
-  --image-family=pytorch-latest-gpu \
+  --image-family=pytorch-2-9-cu129-ubuntu-2404-nvidia-580 \
   --image-project=deeplearning-platform-release \
   --boot-disk-size=200GB \
   --boot-disk-type=pd-balanced \

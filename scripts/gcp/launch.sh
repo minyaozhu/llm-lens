@@ -55,7 +55,7 @@ else
     --provisioning-model=SPOT \
     --instance-termination-action=STOP \
     --maintenance-policy=TERMINATE \
-    --image-family=pytorch-latest-gpu \
+    --image-family=pytorch-2-9-cu129-ubuntu-2404-nvidia-580 \
     --image-project=deeplearning-platform-release \
     --boot-disk-size="$DISK" \
     --boot-disk-type=pd-balanced \
