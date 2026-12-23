@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <style>
+    .node rect.box { transition: stroke 220ms ease, stroke-width 220ms ease, fill-opacity 220ms ease; }
+    .node.lit-fwd rect.box { stroke: var(--primary); stroke-width: 2.5; }
+    .node.lit-loss rect.box { stroke: var(--warning); stroke-width: 2.5; }
+    .node.lit-bwd rect.box { stroke: var(--error); stroke-width: 2.5; }
+    .node.lit-opt rect.box { stroke: var(--success); stroke-width: 2.5; }
+    .wire { transition: stroke 220ms ease, stroke-width 220ms ease, opacity 220ms ease; }
+  </style>
+</head>
+<body class="bg-transparent text-[var(--foreground)] antialiased p-0 m-0">
+  <div class="py-2 space-y-2 min-w-0">
+    <!-- Compact single control bar -->
+    <div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 pb-2 border-b border-[var(--card-border)] text-xs">
+      <div class="flex items-center gap-2">
+        <button id="btn-play" type="button" class="px-2.5 py-1 rounded bg-[var(--primary)] text-[var(--primary-foreground)] font-medium cursor-pointer">Pause</button>
+        <button id="btn-step" type="button" class="px-2.5 py-1 rounded bg-[var(--card)] border border-[var(--border)] text-[var(--foreground)] cursor-pointer">Next Phase</button>
+        <button id="btn-reset" type="button" class="px-2 py-1 rounded bg-[var(--card)] border border-[var(--border)] text-[var(--muted-foreground)] cursor-pointer">Reset</button>
+        <span id="phase-pill" class="px-2 py-0.5 rounded font-mono bg-[var(--card)] border border-[var(--card-border)] text-[var(--foreground)]">1/6 Harvest x</span>
+      </div>
+      <div class="flex items-center gap-3 font-mono tabular-nums text-[var(--muted-foreground)]">
+        <span>iter <strong id="m-iter" class="text-[var(--foreground)]">1</strong></span>
+        <span>MSE <strong id="m-mse" class="text-[var(--warning)]">14.20</strong></span>
+        <span>L0 <strong id="m-l0" class="text-[var(--chart-4)]">840</strong></span>
+        <span>Var <strong id="m-var" class="text-[var(--success)]">42%</strong></span>
+      </div>
+    </div>
+
+    <!-- Animated Training Loop SVG -->
+    <div class="w-full overflow-x-auto">
+      <svg id="svg" viewBox="0 0 900 268" class="w-full min-w-[660px] h-auto select-none" role="img" aria-label="Animated SAE training loop diagram">
+        <defs>
+          <marker id="af" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--primary)" />
+          </marker>
+          <marker id="am" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--muted-foreground)" />
+          </marker>
+          <marker id="ab" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--error)" />
+          </marker>
+          <marker id="aw" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--warning)" />
+          </marker>
+        </defs>
+
+        <!-- Frozen LLM Zone -->
+        <rect x="6" y="8" width="160" height="142" rx="10" fill="var(--card)" fill-opacity="0.45" stroke="var(--border)" stroke-dasharray="4,3" />
+        <text x="86" y="26" text-anchor="middle" font-size="12" font-weight="600" fill="var(--muted-foreground)">FROZEN (no_grad)</text>
+
+        <g id="n-llm" class="node" transform="translate(18,36)">
+          <rect class="box" width="136" height="102" rx="8" fill="var(--card)" stroke="var(--border)" stroke-width="1.5" />
+          <text x="68" y="24" text-anchor="middle" font-size="12" font-weight="600" fill="var(--foreground)">Gemma-2-2B</text>
+          <text x="68" y="44" text-anchor="middle" font-size="12" fill="var(--muted-foreground)">4B–16B tokens</text>
+          <rect x="14" y="56" width="108" height="34" rx="5" fill="var(--background)" stroke="var(--card-border)" />
+          <text x="68" y="77" text-anchor="middle" font-size="12" font-family="monospace" fill="var(--chart-1)">hook_resid_post</text>
+        </g>
+
+        <!-- Trainable SAE Zone -->
+        <rect x="184" y="8" width="530" height="142" rx="10" fill="var(--card)" fill-opacity="0.25" stroke="var(--card-border)" />
+        <text x="449" y="26" text-anchor="middle" font-size="12" font-weight="600" fill="var(--primary)">TRAINABLE SAE (1 hidden layer · 75.5M params)</text>
+
+        <!-- Encoder -->
+        <g id="n-enc" class="node" transform="translate(198,38)">
+          <rect class="box" width="112" height="98" rx="8" fill="var(--card)" stroke="var(--border)" stroke-width="1.5" />
+          <text x="56" y="26" text-anchor="middle" font-size="12" font-weight="600" fill="var(--foreground)">Encoder</text>
+          <text x="56" y="48" text-anchor="middle" font-size="12" font-family="monospace" fill="var(--chart-2)">W_enc, b_enc</text>
+          <text x="56" y="72" text-anchor="middle" font-size="12" font-family="monospace" fill="var(--muted-foreground)">2304 → 16k</text>
+        </g>
+
+        <!-- JumpReLU -->
+        <g id="n-jr" class="node" transform="translate(334,38)">
+          <rect class="box" width="114" height="98" rx="8" fill="var(--card)" stroke="var(--border)" stroke-width="1.5" />
+          <text x="57" y="26" text-anchor="middle" font-size="12" font-weight="600" fill="var(--foreground)">JumpReLU</text>
+          <text x="57" y="48" text-anchor="middle" font-size="12" font-family="monospace" fill="var(--chart-3)">z · 1(z &gt; θ)</text>
+          <text x="57" y="72" text-anchor="middle" font-size="12" fill="var(--muted-foreground)">STE in bwd</text>
+        </g>
+
+        <!-- Sparse f -->
+        <g id="n-f" class="node" transform="translate(472,38)">
+          <rect class="box" width="94" height="98" rx="8" fill="var(--card)" stroke="var(--border)" stroke-width="1.5" />
+          <text x="47" y="24" text-anchor="middle" font-size="12" font-weight="600" fill="var(--foreground)">Sparse f</text>
+          <text x="47" y="42" text-anchor="middle" font-size="12" font-family="monospace" fill="var(--chart-4)">[16,384]</text>
+          <!-- Mini dynamic bars -->
+          <g id="f-bars" transform="translate(14,52)"></g>
+        </g>
+
+        <!-- Decoder -->
+        <g id="n-dec" class="node" transform="translate(590,38)">
+          <rect class="box" width="112" height="98" rx="8" fill="var(--card)" stroke="var(--border)" stroke-width="1.5" />
+          <text x="56" y="24" text-anchor="middle" font-size="12" font-weight="600" fill="var(--foreground)">Decoder</text>
+          <text x="56" y="46" text-anchor="middle" font-size="12" font-family="monospace" fill="var(--chart-5)">W_dec, b_dec</text>
+          <text x="56" y="68" text-anchor="middle" font-size="12" font-family="monospace" fill="var(--muted-foreground)">16k → 2304</text>
+          <text id="norm-tag" x="56" y="88" text-anchor="middle" font-size="12" fill="var(--success)">‖row‖₂ = 1</text>
+        </g>
+
+        <!-- Loss Block -->
+        <g id="n-loss" class="node" transform="translate(734,34)">
+          <rect class="box" width="156" height="106" rx="8" fill="var(--card)" stroke="var(--border)" stroke-width="1.5" />
+          <text x="78" y="24" text-anchor="middle" font-size="12" font-weight="600" fill="var(--warning)">Dual Loss ℒ</text>
+          <text x="78" y="48" text-anchor="middle" font-size="12" font-family="monospace" fill="var(--foreground)">‖x − x̂‖₂²</text>
+          <text x="78" y="68" text-anchor="middle" font-size="12" fill="var(--muted-foreground)">+</text>
+          <text x="78" y="88" text-anchor="middle" font-size="12" font-family="monospace" fill="var(--chart-4)">λ · L0(f)</text>
+        </g>
+
+        <!-- Forward wires -->
+        <path id="w-llm-enc" class="wire" d="M 154 87 L 196 87" fill="none" stroke="var(--muted-foreground)" stroke-width="1.8" marker-end="url(#am)" />
+        <text x="175" y="78" text-anchor="middle" font-size="12" font-family="monospace" fill="var(--chart-1)">x</text>
+
+        <path id="w-enc-jr" class="wire" d="M 310 87 L 332 87" fill="none" stroke="var(--muted-foreground)" stroke-width="1.8" marker-end="url(#am)" />
+        <path id="w-jr-f" class="wire" d="M 448 87 L 470 87" fill="none" stroke="var(--muted-foreground)" stroke-width="1.8" marker-end="url(#am)" />
+        <path id="w-f-dec" class="wire" d="M 566 87 L 588 87" fill="none" stroke="var(--muted-foreground)" stroke-width="1.8" marker-end="url(#am)" />
+        <path id="w-dec-loss" class="wire" d="M 702 87 L 732 87" fill="none" stroke="var(--muted-foreground)" stroke-width="1.8" marker-end="url(#am)" />
+        <text x="717" y="78" text-anchor="middle" font-size="12" font-family="monospace" fill="var(--chart-5)">x̂</text>
+
+        <!-- Skip wire: x -> Loss (MSE target) -->
+        <path id="w-skip-x" class="wire" d="M 175 87 L 175 174 L 812 174 L 812 142" fill="none" stroke="var(--muted-foreground)" stroke-width="1.5" stroke-dasharray="5,4" marker-end="url(#am)" />
+        <text x="485" y="168" text-anchor="middle" font-size="12" fill="var(--muted-foreground)">target x (copied for MSE ‖x − x̂‖₂²)</text>
+
+        <!-- Sparsity wire: f -> Loss -->
+        <path id="w-f-loss" class="wire" d="M 519 136 L 519 198 L 836 198 L 836 142" fill="none" stroke="var(--muted-foreground)" stroke-width="1.5" stroke-dasharray="3,3" marker-end="url(#am)" />
+        <text x="678" y="192" text-anchor="middle" font-size="12" fill="var(--chart-4)">sparsity count L0(f)</text>
+
+        <!-- Backward gradient bus (stops before frozen LLM!) -->
+        <path id="w-bwd" class="wire" d="M 786 140 L 786 232 L 254 232 L 254 138" fill="none" stroke="var(--error)" stroke-width="2" opacity="0.25" marker-end="url(#ab)" />
+        <path id="w-bwd-dec" class="wire" d="M 646 232 L 646 138" fill="none" stroke="var(--error)" stroke-width="2" opacity="0.25" marker-end="url(#ab)" />
+        <path id="w-bwd-jr" class="wire" d="M 391 232 L 391 138" fill="none" stroke="var(--error)" stroke-width="2" opacity="0.25" marker-end="url(#ab)" />
+        <!-- Stop bar protecting LLM -->
+        <line x1="176" y1="216" x2="176" y2="246" stroke="var(--error)" stroke-width="2.5" opacity="0.55" />
+        <text x="166" y="236" text-anchor="end" font-size="12" fill="var(--muted-foreground)">No grads to LLM</text>
+        <text x="520" y="252" text-anchor="middle" font-size="12" fill="var(--error)">∇ℒ backprop updates W_dec, b_dec, θ (STE), W_enc, b_enc — then project ‖W_dec[i]‖₂ = 1</text>
+
+        <!-- Animated traveling pulse dot -->
+        <circle id="pulse" r="6" cx="-20" cy="-20" fill="var(--primary)" opacity="0" />
+        <circle id="pulse2" r="5" cx="-20" cy="-20" fill="var(--warning)" opacity="0" />
+      </svg>
+    </div>
+
+    <!-- Live phase explanation strip -->
+    <div class="pt-2 border-t border-[var(--card-border)] flex items-baseline justify-between gap-3 text-xs">
+      <p id="phase-desc" class="m-0 text-[var(--foreground)] leading-relaxed"></p>
+      <span id="phase-tag" class="font-mono text-[var(--muted-foreground)] whitespace-nowrap shrink-0"></span>
+    </div>
+  </div>
+
+  <script>
+    const PHASES = [
+      {
+        pill: "1/6 Harvest x",
+        tag: "Frozen LLM",
+        desc: "Frozen Gemma-2-2B runs a batch of text tokens (no_grad). We tap the 2,304-d residual vector x at layer L (in Gemma Scope, activations are cached to disk — 20 PiB total!).",
+        nodes: { "n-llm": "lit-fwd" },
+        wires: ["w-llm-enc"],
+        pulsePath: "w-llm-enc",
+        pulseColor: "var(--primary)",
+      },
+      {
+        pill: "2/6 Encode & Gate",
+        tag: "Forward pass",
+        desc: "x is projected up 7× by W_enc + b_enc into 16,384 pre-activations z. JumpReLU snaps every unit with z ≤ θ_i cleanly to 0, leaving only sparse active features f.",
+        nodes: { "n-enc": "lit-fwd", "n-jr": "lit-fwd", "n-f": "lit-fwd" },
+        wires: ["w-enc-jr", "w-jr-f"],
+        pulsePath: "w-enc-jr",
+        pulsePath2: "w-jr-f",
+        pulseColor: "var(--primary)",
+      },
+      {
+        pill: "3/6 Decode x̂",
+        tag: "Forward pass",
+        desc: "Only the nonzero features in f multiply their unit-norm rows in W_dec (+ b_dec) to reconstruct x̂ — a sparse linear combination of learned concept directions.",
+        nodes: { "n-f": "lit-fwd", "n-dec": "lit-fwd" },
+        wires: ["w-f-dec", "w-dec-loss"],
+        pulsePath: "w-f-dec",
+        pulsePath2: "w-dec-loss",
+        pulseColor: "var(--primary)",
+      },
+      {
+        pill: "4/6 Dual Loss",
+        tag: "MSE + λ·L0",
+        desc: "Two competing objectives meet at ℒ: MSE ‖x − x̂‖₂² demands accurate reconstruction, while λ·L0(f) penalizes the number of active features so the SAE stays sparse.",
+        nodes: { "n-loss": "lit-loss" },
+        wires: ["w-skip-x", "w-f-loss"],
+        pulsePath: "w-skip-x",
+        pulsePath2: "w-f-loss",
+        pulseColor: "var(--warning)",
+      },
+      {
+        pill: "5/6 Backprop (STE)",
+        tag: "Gradients",
+        desc: "Gradients ∇ℒ flow backward through W_dec, across JumpReLU's step function via a Straight-Through Estimator (so θ can be learned), and into W_enc — stopping cleanly before the frozen LLM.",
+        nodes: { "n-loss": "lit-bwd", "n-dec": "lit-bwd", "n-jr": "lit-bwd", "n-enc": "lit-bwd" },
+        wires: ["w-bwd", "w-bwd-dec", "w-bwd-jr"],
+        pulsePath: "w-bwd",
+        pulseColor: "var(--error)",
+      },
+      {
+        pill: "6/6 Adam + Unit Norm",
+        tag: "Weight update",
+        desc: "Adam updates W_enc, b_enc, θ, W_dec, b_dec. Crucially, every row of W_dec is re-normalized to ‖w‖₂ = 1 so the SAE can't cheat sparsity by shrinking f and blowing up W_dec.",
+        nodes: { "n-enc": "lit-opt", "n-jr": "lit-opt", "n-dec": "lit-opt" },
+        wires: [],
+        pulsePath: null,
+        pulseColor: "var(--success)",
+      }
+    ];
+
+    let phase = 0;
+    let iter = 1;
+    let playing = true;
+    let phaseStart = performance.now();
+    const PHASE_MS = 2400;
+
+    const btnPlay = document.getElementById("btn-play");
+    const btnStep = document.getElementById("btn-step");
+    const btnReset = document.getElementById("btn-reset");
+    const pillEl = document.getElementById("phase-pill");
+    const descEl = document.getElementById("phase-desc");
+    const tagEl = document.getElementById("phase-tag");
+    const mIter = document.getElementById("m-iter");
+    const mMse = document.getElementById("m-mse");
+    const mL0 = document.getElementById("m-l0");
+    const mVar = document.getElementById("m-var");
+    const pulse = document.getElementById("pulse");
+    const pulse2 = document.getElementById("pulse2");
+    const fBars = document.getElementById("f-bars");
+
+    function updateMetrics() {
+      // Smooth exponential convergence over iterations
+      const k = iter - 1;
+      const mse = 1.45 + 12.75 * Math.exp(-k * 0.32);
+      const l0 = Math.round(92 + 748 * Math.exp(-k * 0.35));
+      const varExp = Math.min(94, Math.round(42 + 52 * (1 - Math.exp(-k * 0.32))));
+      mIter.textContent = String(iter);
+      mMse.textContent = mse.toFixed(2);
+      mL0.textContent = String(l0);
+      mVar.textContent = `${varExp}%`;
+
+      // Draw 6 mini bars in Sparse f getting sparser as iter grows
+      fBars.innerHTML = "";
+      const activeCount = Math.max(2, Math.min(6, Math.round(6 - 4 * (1 - Math.exp(-k * 0.3)))));
+      const heights = [58, 42, 64, 30, 50, 24];
+      for (let i = 0; i < 6; i++) {
+        const on = i < activeCount;
+        const r = document.createElementNS("http://www.w3.org/2000/svg", "rect");
+        r.setAttribute("x", "0");
+        r.setAttribute("y", String(i * 6.5));
+        r.setAttribute("width", on ? String(heights[i]) : "4");
+        r.setAttribute("height", "4.5");
+        r.setAttribute("rx", "1.5");
+        r.setAttribute("fill", on ? "var(--chart-4)" : "var(--border)");
+        fBars.appendChild(r);
+      }
+    }
+
+    function applyPhase() {
+      const p = PHASES[phase];
+      pillEl.textContent = p.pill;
+      descEl.textContent = p.desc;
+      tagEl.textContent = p.tag;
+
+      document.querySelectorAll(".node").forEach(n => {
+        n.classList.remove("lit-fwd", "lit-loss", "lit-bwd", "lit-opt");
+        if (p.nodes[n.id]) n.classList.add(p.nodes[n.id]);
+      });
+
+      const wireSet = new Set(p.wires);
+      document.querySelectorAll(".wire").forEach(w => {
+        const isBwd = w.id.startsWith("w-bwd");
+        const active = wireSet.has(w.id);
+        if (isBwd) {
+          w.setAttribute("opacity", active ? "1" : "0.22");
+          w.setAttribute("stroke-width", active ? "2.6" : "1.8");
+        } else {
+          const col = active ? (phase === 3 ? "var(--warning)" : "var(--primary)") : "var(--muted-foreground)";
+          w.setAttribute("stroke", col);
+          w.setAttribute("stroke-width", active ? "2.4" : "1.5");
+          w.setAttribute("marker-end", active ? (phase === 3 ? "url(#aw)" : "url(#af)") : "url(#am)");
+        }
+      });
+      updateMetrics();
+    }
+
+    function placeDot(dot, pathId, t, color) {
+      if (!pathId) {
+        dot.setAttribute("opacity", "0");
+        return;
+      }
+      const el = document.getElementById(pathId);
+      const len = el.getTotalLength();
+      const pt = el.getPointAtLength(len * Math.min(1, Math.max(0, t)));
+      dot.setAttribute("cx", pt.x.toFixed(1));
+      dot.setAttribute("cy", pt.y.toFixed(1));
+      dot.setAttribute("fill", color);
+      dot.setAttribute("opacity", "1");
+    }
+
+    function tick(now) {
+      const elapsed = now - phaseStart;
+      if (playing && elapsed >= PHASE_MS) {
+        phase = (phase + 1) % PHASES.length;
+        if (phase === 0) iter++;
+        phaseStart = now;
+        applyPhase();
+      }
+      const t = ((now - phaseStart) % PHASE_MS) / PHASE_MS;
+      const p = PHASES[phase];
+      placeDot(pulse, p.pulsePath, t, p.pulseColor);
+      placeDot(pulse2, p.pulsePath2 || null, t, p.pulseColor);
+      requestAnimationFrame(tick);
+    }
+
+    btnPlay.addEventListener("click", () => {
+      playing = !playing;
+      btnPlay.textContent = playing ? "Pause" : "Play";
+      phaseStart = performance.now();
+    });
+    btnStep.addEventListener("click", () => {
+      playing = false;
+      btnPlay.textContent = "Play";
+      phase = (phase + 1) % PHASES.length;
+      if (phase === 0) iter++;
+      phaseStart = performance.now();
+      applyPhase();
+    });
+    btnReset.addEventListener("click", () => {
+      phase = 0;
+      iter = 1;
+      phaseStart = performance.now();
+      applyPhase();
+    });
+
+    applyPhase();
+    requestAnimationFrame(tick);
+  </script>
+</body>
+</html>

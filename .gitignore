@@ -8,3 +8,4 @@ dist/
 backend/data/cache/
 *.tsbuildinfo
 backend/data/checkpoints/
+backend/output/

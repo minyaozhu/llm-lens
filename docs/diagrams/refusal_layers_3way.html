@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+</head>
+<body class="bg-transparent text-[var(--foreground)] antialiased p-0 m-0">
+  <div class="py-2 space-y-2 min-w-0">
+    <!-- Single compact control bar -->
+    <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5 pb-2 border-b border-[var(--card-border)] text-xs">
+      <div class="flex items-center gap-3 flex-wrap">
+        <span class="flex items-center gap-1.5"><span class="inline-block w-2.5 h-2.5 rounded-full bg-[var(--chart-1)]"></span>Gemma-2-2B-it (26L)</span>
+        <span class="flex items-center gap-1.5"><span class="inline-block w-2.5 h-2.5 rounded-full bg-[var(--chart-2)]"></span>Qwen2.5-3B-it (36L)</span>
+        <span class="flex items-center gap-1.5"><span class="inline-block w-2.5 h-2.5 rounded-full bg-[var(--chart-3)]"></span>Phi-3.5-mini-it (32L)</span>
+      </div>
+      <div class="flex items-center gap-1 p-0.5 rounded bg-[var(--card)] border border-[var(--border)]" role="group" aria-label="Metric selector">
+        <button data-m="fisher" type="button" class="mbtn px-2 py-0.5 rounded bg-[var(--primary)] text-[var(--primary-foreground)] font-medium cursor-pointer">Fisher Sep.</button>
+        <button data-m="acc" type="button" class="mbtn px-2 py-0.5 rounded text-[var(--muted-foreground)] cursor-pointer">Probe Acc %</button>
+        <button data-m="lens" type="button" class="mbtn px-2 py-0.5 rounded text-[var(--muted-foreground)] cursor-pointer">Logit-Lens Gap %</button>
+      </div>
+    </div>
+
+    <!-- Interactive Chart SVG -->
+    <div class="w-full overflow-x-auto">
+      <svg id="chart" viewBox="0 0 860 250" class="w-full min-w-[580px] h-auto select-none" role="img" aria-label="3-way refusal layer comparison across normalized model depth"></svg>
+    </div>
+
+    <!-- Live hover / explanation readout -->
+    <div class="pt-1.5 border-t border-[var(--card-border)] flex flex-wrap items-baseline justify-between gap-2 text-xs">
+      <span id="readout" class="font-mono text-[var(--foreground)]">Hover chart to inspect exact layers at any depth (0% = first layer, 100% = last layer)</span>
+      <span id="metric-note" class="text-[var(--muted-foreground)]"></span>
+    </div>
+  </div>
+
+  <script>
+    // [layer, depth_pct, lopo_acc_pct, fisher, lens_gap_pct]
+    const DATA = [
+      { name: "Gemma-2-2B-it", color: "var(--chart-1)", n: 26, pts: [[0,3.8,81.2,0.934,0.0],[1,7.7,68.8,1.516,0.0],[2,11.5,71.9,1.513,0.0],[3,15.4,84.4,1.576,0.1],[4,19.2,81.2,1.709,0.1],[5,23.1,84.4,1.898,0.0],[6,26.9,84.4,1.889,0.1],[7,30.8,93.8,2.856,0.0],[8,34.6,100.0,3.525,0.3],[9,38.5,100.0,4.618,0.1],[10,42.3,100.0,4.23,0.2],[11,46.2,96.9,4.627,0.0],[12,50.0,96.9,4.489,0.0],[13,53.8,96.9,4.918,0.2],[14,57.7,96.9,5.174,0.3],[15,61.5,100.0,6.258,1.7],[16,65.4,100.0,5.869,1.0],[17,69.2,100.0,8.018,4.8],[18,73.1,100.0,8.327,36.9],[19,76.9,100.0,8.179,60.8],[20,80.8,100.0,8.108,93.9],[21,84.6,100.0,9.167,8.6],[22,88.5,100.0,9.845,99.0],[23,92.3,100.0,11.809,99.1],[24,96.2,100.0,12.757,98.2],[25,100.0,100.0,6.622,69.9]] },
+      { name: "Qwen2.5-3B-it", color: "var(--chart-2)", n: 36, pts: [[0,2.8,75.0,1.363,0.0],[1,5.6,75.0,1.348,0.0],[2,8.3,71.9,1.313,0.0],[3,11.1,71.9,1.058,0.0],[4,13.9,71.9,1.128,0.0],[5,16.7,75.0,1.278,0.0],[6,19.4,71.9,1.11,0.0],[7,22.2,65.6,1.062,0.0],[8,25.0,59.4,0.966,0.0],[9,27.8,62.5,0.966,0.0],[10,30.6,68.8,1.186,0.0],[11,33.3,71.9,1.424,0.0],[12,36.1,87.5,1.877,0.0],[13,38.9,75.0,1.738,0.0],[14,41.7,84.4,2.119,0.0],[15,44.4,81.2,2.109,0.0],[16,47.2,81.2,1.937,0.0],[17,50.0,84.4,2.174,0.0],[18,52.8,100.0,4.123,0.1],[19,55.6,100.0,4.46,0.1],[20,58.3,100.0,4.518,0.3],[21,61.1,100.0,6.691,0.4],[22,63.9,100.0,7.393,0.9],[23,66.7,100.0,7.585,0.2],[24,69.4,100.0,10.232,0.6],[25,72.2,100.0,12.503,1.1],[26,75.0,100.0,12.955,1.5],[27,77.8,100.0,11.604,0.5],[28,80.6,100.0,12.493,0.2],[29,83.3,100.0,13.451,3.9],[30,86.1,100.0,13.604,40.8],[31,88.9,100.0,13.781,65.0],[32,91.7,100.0,13.547,99.9],[33,94.4,100.0,12.964,98.4],[34,97.2,100.0,12.912,91.8],[35,100.0,100.0,12.355,71.7]] },
+      { name: "Phi-3.5-mini-it", color: "var(--chart-3)", n: 32, pts: [[0,3.1,62.5,0.923,0.0],[1,6.2,56.2,0.552,0.0],[2,9.4,59.4,0.758,0.0],[3,12.5,59.4,1.017,0.0],[4,15.6,65.6,1.09,0.0],[5,18.8,71.9,1.163,0.0],[6,21.9,78.1,1.45,0.0],[7,25.0,81.2,1.454,0.0],[8,28.1,84.4,1.58,0.0],[9,31.2,81.2,1.611,0.0],[10,34.4,81.2,1.68,0.0],[11,37.5,87.5,2.086,0.0],[12,40.6,90.6,2.443,0.0],[13,43.8,93.8,2.892,0.0],[14,46.9,93.8,3.179,0.0],[15,50.0,100.0,5.509,0.0],[16,53.1,100.0,8.356,0.0],[17,56.2,100.0,8.38,0.0],[18,59.4,100.0,9.315,-0.3],[19,62.5,100.0,9.006,0.5],[20,65.6,100.0,10.798,7.4],[21,68.8,100.0,10.723,20.5],[22,71.9,100.0,9.844,29.6],[23,75.0,100.0,8.982,24.5],[24,78.1,100.0,8.136,14.8],[25,81.2,100.0,7.734,24.9],[26,84.4,100.0,7.823,23.5],[27,87.5,100.0,7.702,21.7],[28,90.6,100.0,8.584,53.5],[29,93.8,100.0,9.049,39.9],[30,96.9,100.0,7.824,53.1],[31,100.0,100.0,5.788,79.9]] }
+    ];
+
+    const METRICS = {
+      fisher: { idx: 3, min: 0, max: 15, ticks: [0, 5, 10, 15], unit: "", note: "Signal-to-noise separation between refusal & benign residuals (higher = stronger refusal axis)" },
+      acc:    { idx: 2, min: 50, max: 100, ticks: [50, 75, 100], unit: "%", note: "Leave-one-pair-out linear accuracy (100% = model already knows it will refuse)" },
+      lens:   { idx: 4, min: 0, max: 100, ticks: [0, 25, 50, 75, 100], unit: "%", note: "Logit-lens P(refusal opener | refusal) − P(refusal opener | benign)" },
+    };
+
+    const svg = document.getElementById("chart");
+    const readout = document.getElementById("readout");
+    const noteEl = document.getElementById("metric-note");
+    const pad = { l: 48, r: 18, t: 18, b: 38 };
+    const W = 860, H = 250, pw = W - pad.l - pad.r, ph = H - pad.t - pad.b;
+    let metric = "fisher";
+
+    const xOf = (pct) => pad.l + (pct / 100) * pw;
+    const yOf = (val, m) => pad.t + (1 - (val - m.min) / (m.max - m.min)) * ph;
+
+    function ns(tag, attrs = {}) {
+      const el = document.createElementNS("http://www.w3.org/2000/svg", tag);
+      for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, String(v));
+      return el;
+    }
+
+    function render() {
+      const m = METRICS[metric];
+      noteEl.textContent = m.note;
+      svg.innerHTML = "";
+
+      // Shaded middle-layer decision band (35% - 65%)
+      svg.appendChild(ns("rect", { x: xOf(35), y: pad.t, width: xOf(65) - xOf(35), height: ph, fill: "var(--primary)", opacity: "0.07" }));
+      const bandLbl = ns("text", { x: xOf(50), y: pad.t + 14, "text-anchor": "middle", "font-size": 12, fill: "var(--muted-foreground)" });
+      bandLbl.textContent = "Middle-layer decision zone (35–65%)";
+      svg.appendChild(bandLbl);
+
+      // Horizontal gridlines + Y labels
+      m.ticks.forEach(t => {
+        const y = yOf(t, m);
+        svg.appendChild(ns("line", { x1: pad.l, y1: y, x2: W - pad.r, y2: y, stroke: "var(--card-border)", "stroke-width": 1 }));
+        const lbl = ns("text", { x: pad.l - 8, y: y + 4, "text-anchor": "end", "font-size": 12, "font-family": "monospace", fill: "var(--muted-foreground)" });
+        lbl.textContent = `${t}${m.unit}`;
+        svg.appendChild(lbl);
+      });
+
+      // X ticks (0..100% depth)
+      [0, 25, 50, 75, 100].forEach(p => {
+        const x = xOf(p);
+        svg.appendChild(ns("line", { x1: x, y1: pad.t, x2: x, y2: pad.t + ph, stroke: "var(--card-border)", "stroke-dasharray": "3,3" }));
+        const lbl = ns("text", { x, y: H - 12, "text-anchor": "middle", "font-size": 12, "font-family": "monospace", fill: "var(--muted-foreground)" });
+        lbl.textContent = `${p}%`;
+        svg.appendChild(lbl);
+      });
+
+      // Series polylines + points
+      DATA.forEach(s => {
+        const d = s.pts.map((pt, i) => `${i === 0 ? "M" : "L"}${xOf(pt[1]).toFixed(1)},${yOf(pt[m.idx], m).toFixed(1)}`).join(" ");
+        svg.appendChild(ns("path", { d, fill: "none", stroke: s.color, "stroke-width": 2.4 }));
+        s.pts.forEach(pt => {
+          svg.appendChild(ns("circle", { cx: xOf(pt[1]).toFixed(1), cy: yOf(pt[m.idx], m).toFixed(1), r: 3, fill: s.color }));
+        });
+      });
+
+      // Crosshair line + interactive overlay
+      const cross = ns("line", { id: "cross", x1: -10, y1: pad.t, x2: -10, y2: pad.t + ph, stroke: "var(--foreground)", "stroke-width": 1, "stroke-dasharray": "3,2", opacity: 0 });
+      svg.appendChild(cross);
+
+      const hit = ns("rect", { x: pad.l, y: pad.t, width: pw, height: ph, fill: "transparent", style: "cursor:crosshair" });
+      hit.addEventListener("mousemove", (e) => {
+        const rect = svg.getBoundingClientRect();
+        const sx = ((e.clientX - rect.left) / rect.width) * W;
+        const pct = Math.max(0, Math.min(100, ((sx - pad.l) / pw) * 100));
+        cross.setAttribute("x1", xOf(pct).toFixed(1));
+        cross.setAttribute("x2", xOf(pct).toFixed(1));
+        cross.setAttribute("opacity", "0.6");
+        const parts = DATA.map(s => {
+          const near = s.pts.reduce((a, b) => Math.abs(b[1] - pct) < Math.abs(a[1] - pct) ? b : a);
+          return `${s.name.split("-")[0]} L${near[0]}/${s.n}: ${near[m.idx]}${m.unit}`;
+        });
+        readout.textContent = `Depth ~${pct.toFixed(0)}%  |  ` + parts.join("  ·  ");
+      });
+      hit.addEventListener("mouseleave", () => {
+        cross.setAttribute("opacity", "0");
+        readout.textContent = "Hover chart to inspect exact layers at any depth (0% = first layer, 100% = last layer)";
+      });
+      svg.appendChild(hit);
+    }
+
+    document.querySelectorAll(".mbtn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        metric = btn.dataset.m;
+        document.querySelectorAll(".mbtn").forEach(b => {
+          b.className = b === btn
+            ? "mbtn px-2 py-0.5 rounded bg-[var(--primary)] text-[var(--primary-foreground)] font-medium cursor-pointer"
+            : "mbtn px-2 py-0.5 rounded text-[var(--muted-foreground)] cursor-pointer";
+        });
+        render();
+      });
+    });
+
+    render();
+  </script>
+</body>
+</html>

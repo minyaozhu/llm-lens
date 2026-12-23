@@ -34,7 +34,18 @@ uv run python scripts/train_sae.py --preset overnight  # 50M tokens, L12, 16k wi
 uv run python scripts/train_sae.py --preset gcp        # 500M tokens on GCP Spot GPU
 ```
 
-See [docs/GCP_SPOT_SETUP.md](docs/GCP_SPOT_SETUP.md) for `gcloud` Spot GPU setup and checkpoint resumption.
+See [docs/GCP_SPOT_SETUP.md](docs/GCP_SPOT_SETUP.md) for `gcloud` Spot GPU setup and one-command helper scripts under `scripts/gcp/`.
+
+## Tutorials, Interactive Diagrams & Research Scripts
+- **Narrated video tutorials (1080p MP4):**
+  - [docs/llm_lens_tutorial.mp4](docs/llm_lens_tutorial.mp4) — 5-minute walkthrough of Logit Lens, Track Token, SAE Features, Attention, and Steering
+  - [docs/llm_lens_alignment_demo.mp4](docs/llm_lens_alignment_demo.mp4) — 2-minute demo inspecting `gemma-2-2b-it` refusal layers (`L14` vs. `L25`)
+- **Interactive HTML diagrams** (`docs/diagrams/`):
+  - [gemma2_architecture.html](docs/diagrams/gemma2_architecture.html) — Gemma-2-2B full model & block tensor dimensions
+  - [sae_architecture.html](docs/diagrams/sae_architecture.html) — JumpReLU SAE structure & threshold slider
+  - [sae_training.html](docs/diagrams/sae_training.html) — Animated 6-phase SAE training loop
+  - [refusal_layers_3way.html](docs/diagrams/refusal_layers_3way.html) — 3-way normalized-depth refusal-layer comparison (`gemma-2-2b-it`, `Qwen2.5-3B-Instruct`, `Phi-3.5-mini-instruct`)
+- **3-way refusal-layer scanner:** `cd backend && uv run python scripts/scan_refusal_layers.py` (results saved in [backend/data/refusal_scan_3way.json](backend/data/refusal_scan_3way.json))
 
 ## Notes
 - TransformerLens v4: uses `TransformerBridge` with `enable_compatibility_mode(no_processing=True)` so residuals match the raw model Gemma Scope was trained on.

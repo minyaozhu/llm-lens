@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <style>
+    .stage { cursor: pointer; transition: opacity 150ms ease; }
+    .stage:hover rect.box { stroke: var(--primary); stroke-width: 2; }
+    .stage.active rect.box { stroke: var(--primary); stroke-width: 2.5; }
+  </style>
+</head>
+<body class="bg-transparent text-[var(--foreground)] antialiased p-0 m-0">
+  <div class="py-2 space-y-2.5 min-w-0">
+    <!-- Single compact control bar -->
+    <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5 pb-2 border-b border-[var(--card-border)] text-xs">
+      <div class="flex items-center gap-2 min-w-0">
+        <span class="font-semibold text-[var(--foreground)]">Gemma Scope JumpReLU SAE</span>
+        <span class="text-[var(--muted-foreground)] font-mono">2,304 → 16,384 → 2,304 · 75.5M params/layer</span>
+      </div>
+      <label class="text-[var(--muted-foreground)] flex items-center gap-2 min-w-0">
+        JumpReLU θ
+        <input id="theta" type="range" min="0.2" max="2.4" step="0.1" value="1.1" class="accent-[var(--primary)] w-24" />
+        <span id="theta-val" class="font-mono tabular-nums text-[var(--foreground)] w-24 text-right">θ=1.1 (L0≈92)</span>
+      </label>
+    </div>
+
+    <!-- Interactive Architecture SVG -->
+    <div class="w-full overflow-x-auto">
+      <svg id="arch" viewBox="0 0 880 230" class="w-full min-w-[640px] h-auto select-none" role="img" aria-label="JumpReLU Sparse Autoencoder architecture diagram">
+        <defs>
+          <marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--muted-foreground)" />
+          </marker>
+          <marker id="arr-p" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--primary)" />
+          </marker>
+        </defs>
+
+        <!-- Residual input x -->
+        <g class="stage active" data-id="input" transform="translate(8,52)">
+          <rect class="box" width="96" height="116" rx="8" fill="var(--card)" stroke="var(--border)" stroke-width="1.5" />
+          <text x="48" y="24" text-anchor="middle" font-size="12" font-weight="600" fill="var(--foreground)">Residual x</text>
+          <text x="48" y="42" text-anchor="middle" font-size="12" font-family="monospace" fill="var(--chart-1)">[2,304]</text>
+          <!-- Dense vector cells -->
+          <g transform="translate(22,54)">
+            <rect width="52" height="10" rx="2" fill="var(--chart-1)" opacity="0.85" />
+            <rect y="13" width="52" height="10" rx="2" fill="var(--chart-1)" opacity="0.45" />
+            <rect y="26" width="52" height="10" rx="2" fill="var(--chart-1)" opacity="0.7" />
+            <rect y="39" width="52" height="10" rx="2" fill="var(--chart-1)" opacity="0.3" />
+          </g>
+        </g>
+
+        <line x1="106" y1="110" x2="132" y2="110" stroke="var(--muted-foreground)" stroke-width="1.5" marker-end="url(#arr)" />
+
+        <!-- Encoder W_enc -->
+        <g class="stage" data-id="encoder" transform="translate(136,42)">
+          <rect class="box" width="128" height="136" rx="8" fill="var(--card)" stroke="var(--border)" stroke-width="1.5" />
+          <text x="64" y="24" text-anchor="middle" font-size="12" font-weight="600" fill="var(--foreground)">Encoder</text>
+          <text x="64" y="44" text-anchor="middle" font-size="12" font-family="monospace" fill="var(--chart-2)">x · W_enc + b_enc</text>
+          <polygon points="18,62 110,48 110,114 18,100" fill="var(--chart-2)" opacity="0.16" stroke="var(--chart-2)" stroke-width="1.2" />
+          <text x="64" y="85" text-anchor="middle" font-size="12" font-family="monospace" fill="var(--foreground)">2,304 × 16k</text>
+          <text x="64" y="128" text-anchor="middle" font-size="12" fill="var(--muted-foreground)">37.75M params</text>
+        </g>
+
+        <line x1="266" y1="110" x2="292" y2="110" stroke="var(--muted-foreground)" stroke-width="1.5" marker-end="url(#arr)" />
+
+        <!-- JumpReLU Gate -->
+        <g class="stage" data-id="jumprelu" transform="translate(296,42)">
+          <rect class="box" width="126" height="136" rx="8" fill="var(--card)" stroke="var(--border)" stroke-width="1.5" />
+          <text x="63" y="24" text-anchor="middle" font-size="12" font-weight="600" fill="var(--foreground)">JumpReLU</text>
+          <text x="63" y="42" text-anchor="middle" font-size="12" font-family="monospace" fill="var(--chart-3)">z · 1(z &gt; θ)</text>
+          <!-- Mini JumpReLU step curve -->
+          <g transform="translate(20,52)">
+            <line x1="0" y1="54" x2="86" y2="54" stroke="var(--border)" stroke-width="1" />
+            <line x1="20" y1="6" x2="20" y2="58" stroke="var(--border)" stroke-width="1" />
+            <line id="thr-line" x1="48" y1="10" x2="48" y2="58" stroke="var(--warning)" stroke-width="1.2" stroke-dasharray="3,2" />
+            <path id="jr-path" d="M 4 54 L 48 54 M 48 34 L 84 8" fill="none" stroke="var(--chart-3)" stroke-width="2.2" />
+            <circle id="jr-dot" cx="48" cy="34" r="3" fill="var(--chart-3)" />
+          </g>
+          <text x="63" y="128" text-anchor="middle" font-size="12" fill="var(--muted-foreground)">16,384 learned θ</text>
+        </g>
+
+        <line x1="424" y1="110" x2="450" y2="110" stroke="var(--muted-foreground)" stroke-width="1.5" marker-end="url(#arr)" />
+
+        <!-- Sparse Latent f -->
+        <g class="stage" data-id="latent" transform="translate(454,18)">
+          <rect class="box" width="126" height="184" rx="8" fill="var(--card)" stroke="var(--border)" stroke-width="1.5" />
+          <text x="63" y="22" text-anchor="middle" font-size="12" font-weight="600" fill="var(--foreground)">Sparse f</text>
+          <text x="63" y="40" text-anchor="middle" font-size="12" font-family="monospace" fill="var(--chart-4)">[16,384]</text>
+          <!-- Dynamic sparse bars -->
+          <g id="sparse-bars" transform="translate(14,50)"></g>
+          <text id="active-label" x="63" y="174" text-anchor="middle" font-size="12" fill="var(--muted-foreground)">~92 active (~0.6%)</text>
+        </g>
+
+        <line x1="582" y1="110" x2="608" y2="110" stroke="var(--muted-foreground)" stroke-width="1.5" marker-end="url(#arr)" />
+
+        <!-- Decoder W_dec -->
+        <g class="stage" data-id="decoder" transform="translate(612,42)">
+          <rect class="box" width="128" height="136" rx="8" fill="var(--card)" stroke="var(--border)" stroke-width="1.5" />
+          <text x="64" y="24" text-anchor="middle" font-size="12" font-weight="600" fill="var(--foreground)">Decoder</text>
+          <text x="64" y="44" text-anchor="middle" font-size="12" font-family="monospace" fill="var(--chart-5)">f · W_dec + b_dec</text>
+          <polygon points="18,48 110,62 110,100 18,114" fill="var(--chart-5)" opacity="0.16" stroke="var(--chart-5)" stroke-width="1.2" />
+          <text x="64" y="85" text-anchor="middle" font-size="12" font-family="monospace" fill="var(--foreground)">16k × 2,304</text>
+          <text x="64" y="128" text-anchor="middle" font-size="12" fill="var(--muted-foreground)">unit-norm rows</text>
+        </g>
+
+        <line x1="742" y1="110" x2="768" y2="110" stroke="var(--muted-foreground)" stroke-width="1.5" marker-end="url(#arr)" />
+
+        <!-- Reconstruction x_hat -->
+        <g class="stage" data-id="output" transform="translate(772,52)">
+          <rect class="box" width="100" height="116" rx="8" fill="var(--card)" stroke="var(--border)" stroke-width="1.5" />
+          <text x="50" y="24" text-anchor="middle" font-size="12" font-weight="600" fill="var(--foreground)">Recon x̂</text>
+          <text x="50" y="42" text-anchor="middle" font-size="12" font-family="monospace" fill="var(--chart-1)">[2,304]</text>
+          <g transform="translate(24,54)">
+            <rect width="52" height="10" rx="2" fill="var(--chart-1)" opacity="0.82" />
+            <rect y="13" width="52" height="10" rx="2" fill="var(--chart-1)" opacity="0.48" />
+            <rect y="26" width="52" height="10" rx="2" fill="var(--chart-1)" opacity="0.68" />
+            <rect y="39" width="52" height="10" rx="2" fill="var(--chart-1)" opacity="0.32" />
+          </g>
+        </g>
+
+        <!-- Steering shortcut arc from W_dec back to x -->
+        <path d="M 676 180 C 676 218, 56 218, 56 172" fill="none" stroke="var(--primary)" stroke-width="1.4" stroke-dasharray="5,4" marker-end="url(#arr-p)" />
+        <text x="366" y="220" text-anchor="middle" font-size="12" fill="var(--primary)">Steering: x ← x + s · W_dec[i] (skip encoder, add decoder direction directly)</text>
+      </svg>
+    </div>
+
+    <!-- Click-to-inspect detail strip -->
+    <div id="detail" class="pt-2 border-t border-[var(--card-border)] flex flex-col sm:flex-row sm:items-baseline justify-between gap-2 text-xs">
+      <div class="space-y-1 min-w-0">
+        <div class="flex flex-wrap items-center gap-2">
+          <span id="d-title" class="font-semibold text-[var(--foreground)]"></span>
+          <code id="d-math" class="font-mono px-1.5 py-0.5 rounded bg-[var(--card)] border border-[var(--card-border)] text-[var(--code-foreground)]"></code>
+        </div>
+        <p id="d-desc" class="text-[var(--muted-foreground)] leading-relaxed m-0"></p>
+      </div>
+      <span class="text-[var(--muted-foreground)] whitespace-nowrap shrink-0">Click any block to inspect</span>
+    </div>
+  </div>
+
+  <script>
+    const INFO = {
+      input: {
+        title: "1. Input Residual Vector x",
+        math: "x ∈ ℝ^2304 (blocks.L.hook_resid_post)",
+        desc: "A dense, polysemantic vector from Gemma-2-2B at one (layer, token). Many unrelated concepts are superimposed inside these 2,304 numbers."
+      },
+      encoder: {
+        title: "2. Linear Encoder (W_enc, b_enc)",
+        math: "z = x · W_enc + b_enc  |  W_enc: [2304, 16384]",
+        desc: "Projects the 2,304-d vector up by ~7× into 16,384 candidate feature scores. Each column of W_enc acts as a detector for one concept (37.75M params)."
+      },
+      jumprelu: {
+        title: "3. JumpReLU Sparsity Gate",
+        math: "f = ReLU(z) ⊙ 1(z > θ)  |  θ ∈ ℝ^16384",
+        desc: "Unlike standard ReLU (cutoff at 0), each feature has its own learned threshold θ. Anything ≤ θ snaps cleanly to 0, preventing noisy low-level firing without shrinking strong activations."
+      },
+      latent: {
+        title: "4. Sparse Feature Vector f",
+        math: "f ∈ ℝ^16384  |  L0 ≈ 60–140 nonzero",
+        desc: "Over 99% zeros! The top-20 nonzero indices are what your SAE tab displays, mapped to Neuronpedia text labels via dict lookup (id → description)."
+      },
+      decoder: {
+        title: "5. Linear Decoder (W_dec, b_dec)",
+        math: "x̂ = f · W_dec + b_dec  |  ||W_dec[i]||₂ = 1",
+        desc: "Reconstructs the residual as a weighted sum of only the ~90 active unit-norm feature directions. Row W_dec[i] IS the concept's vector in Gemma's space (used directly for steering)."
+      },
+      output: {
+        title: "6. Reconstruction x̂ & Error ε",
+        math: "Loss = ||x − x̂||₂² + λ · L0(f)",
+        desc: "Trained to minimize squared error while keeping L0 tiny. Your SAE tab footer reports cosine(x, x̂) and variance explained (1 − ||x−x̂||²/Var(x)) — typically 71–95%."
+      }
+    };
+
+    // 10 illustrative pre-activation feature values for the interactive sparse bar preview
+    const SAMPLE = [2.35, 0.35, 1.85, 0.72, 1.42, 0.18, 2.05, 0.95, 1.15, 0.55];
+    const barsG = document.getElementById("sparse-bars");
+    const thetaEl = document.getElementById("theta");
+    const thetaVal = document.getElementById("theta-val");
+    const activeLbl = document.getElementById("active-label");
+    const thrLine = document.getElementById("thr-line");
+    const jrPath = document.getElementById("jr-path");
+    const jrDot = document.getElementById("jr-dot");
+
+    function renderThreshold() {
+      const th = parseFloat(thetaEl.value);
+      // Map th in [0.2, 2.4] to x in [28, 70] inside mini JumpReLU graph
+      const tx = 24 + ((th - 0.2) / 2.2) * 46;
+      const ty = 54 - ((th / 2.6) * 42);
+      thrLine.setAttribute("x1", tx.toFixed(1));
+      thrLine.setAttribute("x2", tx.toFixed(1));
+      jrPath.setAttribute("d", `M 4 54 L ${tx.toFixed(1)} 54 M ${tx.toFixed(1)} ${ty.toFixed(1)} L 84 8`);
+      jrDot.setAttribute("cx", tx.toFixed(1));
+      jrDot.setAttribute("cy", ty.toFixed(1));
+
+      // Update sparse bars
+      barsG.innerHTML = "";
+      let active = 0;
+      SAMPLE.forEach((v, i) => {
+        const on = v > th;
+        if (on) active++;
+        const w = on ? Math.max(8, (v / 2.4) * 96) : 3;
+        const rect = document.createElementNS("http://www.w3.org/2000/svg", "rect");
+        rect.setAttribute("x", "0");
+        rect.setAttribute("y", String(i * 11));
+        rect.setAttribute("width", w.toFixed(1));
+        rect.setAttribute("height", "7");
+        rect.setAttribute("rx", "2");
+        rect.setAttribute("fill", on ? "var(--chart-4)" : "var(--border)");
+        rect.setAttribute("opacity", on ? "0.95" : "0.45");
+        barsG.appendChild(rect);
+      });
+      const estL0 = Math.round(active * 18.4);
+      thetaVal.textContent = `θ=${th.toFixed(1)} (L0≈${estL0})`;
+      activeLbl.textContent = `~${estL0} active (${((estL0 / 16384) * 100).toFixed(1)}%)`;
+    }
+
+    function selectStage(id) {
+      document.querySelectorAll(".stage").forEach(el => {
+        el.classList.toggle("active", el.dataset.id === id);
+      });
+      const info = INFO[id];
+      document.getElementById("d-title").textContent = info.title;
+      document.getElementById("d-math").textContent = info.math;
+      document.getElementById("d-desc").textContent = info.desc;
+    }
+
+    document.querySelectorAll(".stage").forEach(el => {
+      el.addEventListener("click", () => selectStage(el.dataset.id));
+    });
+    thetaEl.addEventListener("input", renderThreshold);
+
+    renderThreshold();
+    selectStage("jumprelu");
+  </script>
+</body>
+</html>
